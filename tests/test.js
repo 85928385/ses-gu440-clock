@@ -1,0 +1,15 @@
+const fs=require("fs");
+const path=require("path");
+const root=path.resolve(__dirname,"..");
+const build=path.join(root,"build");
+fs.mkdirSync(build,{recursive:true});
+const src=fs.readFileSync(path.join(root,"web/legacy/index.html"),"utf8").split("<script>")[1].split("</script>")[0];
+new Function(src);
+const packet=new Function(src.split("const $=")[0]+";return packet")();
+let bits=new Uint8Array(700);bits[0]=128;bits[699]=1;
+const p=packet(new Date(2026,11,25,23,59,58),true,bits);
+const type=Buffer.from("application/x-gu440");
+const n=6+type.length+p.length;
+const data=Buffer.concat([Buffer.from([3,255,n>>8,n&255,194,type.length,0,0,2,200]),type,p,Buffer.from([254])]);
+fs.writeFileSync(path.join(build,"test.ndef"),data);
+fs.writeFileSync(path.join(build,"fixture.h"),"static const __code uint8_t fixture[800]={"+Array.from(data).join(",")+"};\n");

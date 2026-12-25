@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>纸上时钟 · GU440</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f5ee;color:#202622;font:16px/1.6 system-ui;margin:0}
+main{max-width:485px;padding:28px 22px;margin:auto}header,section{display:flex;justify-content:space-between;align-items:center}
+header{font-size:13px;letter-spacing:2px}b{color:#b12d22}h1{font-size:28px;margin:24px 0 12px}
+article{background:#fffef9;padding:14px;border:2px solid;border-radius:9px;box-shadow:0 4px #242922;margin-bottom:32px}
+time{display:block;font:bold 22vw/1 monospace;text-align:center;letter-spacing:-.05em}
+@media(min-width:485px){time{font-size:108px}}
+canvas{display:block;border-top:2px solid #222;padding-top:5px;width:100%;image-rendering:pixelated}
+input[type=text],button{font:inherit;width:100%;padding:13px;border-radius:8px;border:1px solid #bcbeb5}
+input{accent-color:#ad2e22}button{margin-top:16px;color:white;background:#203f34;font-weight:bold;border:0}
+button:disabled{opacity:.55}p,output{display:block;font-size:14px;color:#505951;margin:14px 0}output{color:#803224}
+section{margin-bottom:8px}small{color:#666}footer{border-top:1px solid #ccd0c6;margin-top:26px}
+</style>
+<main>
+<header><b>纸上时钟</b><span>GU440 / 2.2″</span></header>
+<h1>校时与便签</h1>
+<p><a href="GU440.html">打开 Flash 钟面编辑器（画布版固件）</a></p>
+<article><time></time><canvas width="200" height="28"></canvas></article>
+<section><label for="note">屏幕下方的文字</label><label><input id="red" type="checkbox">红色</label></section>
+<input type="text" id="note" placeholder="例如，下午三点开会" maxlength="32">
+<small>按预览自动缩放。留空可清除便签。</small>
+<button id="send">碰一碰，写入时间和便签</button>
+<output aria-live="polite"></output>
+<footer><p>仅贴近要更新的价签。写入会替换标签上的 NDEF 消息。等写入成功再移开手机，墨水屏刷新需要一段时间。</p>
+<p>首次校时建立基准。至少 6 小时后再校时，时钟会根据走时误差自动调整。</p></footer>
+</main>
+<script>
+function packet(now,red,bits){
+ const p=new Uint8Array(712),v=new DataView(p.buffer);
+ p.set([71,1,now.getHours(),now.getMinutes(),now.getSeconds(),Number(red)]);
+ v.setUint32(6,Math.floor(now.getTime()/1000));p.set(bits,10);
+ let c=65535;
+ for(let i=0;i<710;i++){
+   c^=p[i]<<8;
+   for(let j=0;j<8;j++) c=((c<<1)^((c&32768)?4129:0))&65535;
+ }
+ v.setUint16(710,c);return p;
+}
+const $=s=>document.querySelector(s),note=$('#note'),red=$('#red'),out=$('output'),send=$('#send');
+const ctx=$('canvas').getContext('2d',{willReadFrequently:true});
+function draw(){
+ ctx.clearRect(0,0,200,28);ctx.textAlign='center';ctx.textBaseline='middle';
+ for(let n=24;n>=10;n--){ctx.font='bold '+n+'px sans-serif';if(ctx.measureText(note.value).width<=198)break}
+ ctx.fillStyle=red.checked?'#ae2219':'black';ctx.fillText(note.value,100,15,198);
+ const data=ctx.getImageData(0,0,200,28).data,bits=new Uint8Array(700);
+ for(let i=0;i<5600;i++)if(data[i*4+3]>=108)bits[i>>3]|=128>>(i&7);
+ return bits;
+}
+function time(){ $('time').textContent=new Date().toTimeString().slice(0,5) }
+time();setInterval(time,1000);note.oninput=red.onchange=draw;draw();
+if(!window.isSecureContext||!window.NDEFReader){
+ out.textContent='请在支持 NFC 的安卓手机上用 Chrome 打开此页面的 HTTPS 地址。';send.disabled=true;
+}
+send.onclick=async()=>{
+ send.disabled=true;
+ const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),30000);
+ try{
+   const reader=new NDEFReader();
+   out.textContent='请贴近价签并保持不动…';
+   const detected=new Promise((resolve,reject)=>{
+     reader.onreading=resolve;
+     reader.onreadingerror=()=>reject(Error('读取失败，请移开后重试'));
+     ac.signal.onabort=()=>reject(Error('等待超时'));
+   });
+   await reader.scan({signal:ac.signal});
+   const e=await detected;
+   const records=e.message.records;
+   if(!records.some(r=>r.mediaType==='application/x-gu440') &&
+     records.some(r=>r.recordType!=='empty'))throw Error('标签含有其他内容，已跳过');
+   const data=packet(new Date(Date.now()+2000),red.checked,draw());
+   await reader.write({records:[{recordType:'mime',mediaType:'application/x-gu440',data}]},{signal:ac.signal});
+   out.textContent='已写入，请移开手机，等屏幕刷新完成。';
+ }catch(e){out.textContent='未完成写入 · '+e.message}
+ finally{clearTimeout(timeout);ac.abort();send.disabled=false}
+};
+</script></html>

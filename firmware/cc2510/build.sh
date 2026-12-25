@@ -1,0 +1,47 @@
+#!/bin/sh
+set -eu
+FW_DIR="$(cd "$(dirname "$0")" && pwd)"
+ROOT="$(cd "$FW_DIR/../.." && pwd)"
+BUILD="$ROOT/build"
+mkdir -p "$BUILD"
+cd "$FW_DIR"
+name=clock
+flags=""
+if [ "${1:-}" = fast ]; then
+    name=fast
+    flags="-DFAST_CLOCK"
+fi
+if [ "${1:-}" = fast-c2 ]; then
+    name=fast-c2
+    flags="-DFAST_CLOCK -DFAST_C2"
+fi
+if [ "${1:-}" = canvas ]; then
+    name=canvas
+    flags="-DFAST_CLOCK -DFAST_C2 -DCANVAS"
+fi
+if [ "${1:-}" = scan ]; then
+    name=scan
+    flags="-DFLASH_SCAN"
+fi
+if [ "${1:-}" = window ]; then
+    name=window
+    flags="-DWINDOW_TEST"
+fi
+if [ "${1:-}" = calibration ]; then
+    name=calibration
+    flags="-DCALIBRATION"
+fi
+if [ "${1:-}" = prepare ]; then
+    name=prepare
+    flags="-DPREPARE_GU440"
+fi
+if [ "${1:-}" = test ]; then
+    name=replay
+    (cd "$ROOT" && node tests/test.js)
+    flags="-DCLOCK_TEST"
+fi
+sdcc $flags -I"$ROOT" -mmcs51 --model-small --stack-auto --opt-code-size --code-size 0x7c00 --xram-loc 0xf004 --xram-size 0xe3c --iram-size 256 -o "$BUILD/$name.ihx" clock.c
+output="$BUILD/$name.bin"
+makebin -p -s 32768 "$BUILD/$name.ihx" "$output"
+tail -6 "$BUILD/$name.mem"
+wc -c "$output"

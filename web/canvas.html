@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>纸上时钟 · 画布</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f2eb;color:#203b35;font:16px/1.5 system-ui,sans-serif}main{max-width:550px;margin:auto;padding:20px 18px 52px}
+header,section,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}header{font-size:13px;letter-spacing:1px}strong{color:#a52c20}
+h1{font-size:26px;margin:14px 0}figure{margin:0;padding:12px;background:white;border-radius:12px;box-shadow:0 2px 0 #c8c9bf}
+canvas{width:100%;display:block;image-rendering:pixelated;touch-action:none}p,small,output{font-size:14px;color:#586360}output{display:block;color:#992515;margin:12px 0}
+input,button,select{font:inherit;min-width:0;border:1px solid #ccd0c8;border-radius:8px;background:white;padding:9px 10px;color:inherit}
+button{cursor:pointer}button:disabled{opacity:.5}button.primary{color:white;background:#163e34;border:none;font-weight:bold}
+fieldset{min-width:0;padding:0;margin:0;border:0}label{display:flex;align-items:center;gap:5px}input[type=number]{width:66px}input[type=checkbox]{accent-color:#a52c20}
+.row{margin:6px 0}.row input[type=text]{flex:1}.row select{padding:9px 5px}
+section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0}summary{cursor:pointer;font-weight:bold}a{color:inherit}
+#art{max-width:100%}#progress{font-size:13px}#status{white-space:pre-line}hr{border:0;border-top:1px solid #ced3cc;margin:18px 0}
+</style>
+<main>
+<header><strong>纸上时钟</strong><span>GU440　212 × 104</span></header>
+<h1>我的钟面</h1>
+<figure><canvas id="face" width="212" height="104"></canvas></figure>
+<section><small>拖动预览中的时间可换位置</small><span id="progress"></span></section>
+<fieldset id="controls">
+<section><label>布局 <select id="preset"><option>经典 · 时间居左</option><option>留白 · 时间居右</option><option>自由画布 · 底图</option><option>细线 · 轻笔画</option><option>原版 · 无温度</option><option>右侧细体 · 全黑 12 小时</option><option>整月日历</option><option>日历 + 时间</option></select></label><label><input id="hrs" type="checkbox" checked>红色小时</label></section>
+<div id="lines"></div>
+<small id="note">右上角由价签读取芯片温度，随全刷更新。预览用虚线占位。</small>
+<section><button id="save">保存本机草稿</button><button id="load">载入草稿</button></section>
+<details id="options"><summary>调整位置和底图</summary>
+<section><label>左距<input type="number" id="cx" min="0" max="93" value="7"></label><label>顶距<input type="number" id="cy" min="0" max="64" step="8" value="24"></label><label>日期<select id="date"><option value="0">顶部</option><option value="87">底部</option><option value="255">隐藏</option></select></label></section>
+<section><label><input type="checkbox" id="line" checked>红色分隔线</label><button id="clear">移除底图</button></section>
+<input id="art" type="file" accept="image/png,image/jpeg,image/webp">
+<p>底图缩放到 212 × 104，自动转黑白红。日期和时间始终覆盖底图。留空文字即可只用底图。</p>
+</details>
+</fieldset>
+<hr>
+<section><button id="write" class="primary">写入钟面并校时</button><button id="sync">只校时</button></section>
+<button hidden id="cancel">结束传输</button>
+<output id="status" aria-live="polite"></output>
+<small>只靠近已刷画布版的价签。写入会覆盖 NFC 上的内容。每包碰一次，中间移开约 4 秒。最后一包写完即可移开。只校时会调用 Flash 中的钟面。</small>
+</main>
+<script src="lunar.js"></script>
+<script src="pixels.js"></script>
+<script src="codec.js"></script>
+<script>
+const font=/*CALENDAR*/[0,0,0,3584,4352,4864,5376,5376,6400,4352,3584,0,0,0,0,0,0,0,1024,7168,1024,1024,1024,1024,1024,7936,0,0,0,0,0,0,0,3584,4352,256,512,1024,2048,4096,7936,0,0,0,0,0,0,0,3584,4352,256,1536,256,256,4352,3584,0,0,0,0,0,0,0,1536,2560,2560,4608,4608,7936,512,512,0,0,0,0,0,0,0,7936,4096,4096,7680,256,256,4352,3584,0,0,0,0,0,0,0,3584,4352,4096,7680,4352,4352,4352,3584,0,0,0,0,0,0,0,7936,256,256,512,512,1024,1024,1024,0,0,0,0,0,0,0,3584,4352,4352,3584,4352,4352,4352,3584,0,0,0,0,0,0,0,3584,4352,4352,4352,3840,256,4352,3584,0,0,0,0,0,0,1024,2044,2112,4160,2040,1088,1088,8188,64,64,64,0,0,0,0,2040,1032,1032,2040,1032,1032,2040,1032,2056,2056,4152,0,0,0,0,4088,2056,2056,2056,2056,4088,2056,2056,2056,2056,4088,0,0,0,0,4088,2056,4088,2056,4088,2176,4088,4224,4088,128,8188,0,0,0,0,2364,8100,2340,3900,2340,3876,2364,8100,36,2372,4236,0,0,0,0,0,0,0,0,0,8188,0,0,0,0,0,0,0,0,0,0,4088,0,0,0,0,0,0,0,8188,0,0,0,0,0,4088,0,0,0,0,2032,0,0,0,0,8188,0,0,0,0,8188,4644,4644,4644,4644,4644,5180,6148,4100,4100,8188,0,0,0,0,4088,256,256,256,4080,528,528,528,1040,1040,8188,0,0,0,0,256,128,0,8188,0,0,1040,1032,2056,2052,4100,0,0,0,0,0,0,0,0,0,7936,0,0,0,0,0,0,0,0,0,1536,2304,2304,1536,0,0,0,0,0,0,0,0,0,0,0,0,3584,4352,4096,4096,4096,4096,4352,3584,0,0,0,0];
+const $=id=>document.getElementById(id),face=$('face'),c=face.getContext('2d',{willReadFrequently:true});
+const ink=['#141414','#bd201d'],statusEl=$('status'),mime='application/x-gu440';
+let art=null,queue=[],last='',drag=null,mode=0;
+if(window.GuTag)$('art').accept='image/*';
+const fields=Array.from({length:5},(_,i)=>{
+ const row=document.createElement('div');row.className='row';
+ row.innerHTML='<input type="text" maxlength="40" aria-label="第'+(i+1)+'行"><select aria-label="墨色"><option>黑</option><option>红</option></select>';
+ $('lines').append(row);return row.children
+});
+const originalLines=['你好','今天也','加油！','我的小钟  ·  GU440','NFC 碰一碰校时和改字'];
+const originalBitmap=/*BITMAP*/[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40,2,124,0,0,0,0,0,47,226,4,0,0,0,0,0,72,47,8,0,0,0,0,0,81,37,16,0,0,0,0,0,193,5,16,0,0,0,0,0,69,69,254,0,0,0,0,0,69,73,16,0,0,0,0,0,73,37,16,0,0,0,0,0,81,34,16,0,0,0,0,0,65,5,16,0,0,0,0,0,67,8,112,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,7,252,4,0,0,0,0,10,0,64,36,0,0,0,0,49,128,64,36,192,0,0,0,192,96,64,39,64,0,0,0,4,15,254,60,64,0,0,0,2,0,64,228,64,0,0,0,127,192,160,36,192,0,0,0,0,128,160,36,0,0,0,0,1,1,16,32,32,0,0,0,2,2,8,32,32,0,0,0,4,12,6,31,224,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,8,16,0,0,0,0,0,33,228,16,32,0,0,0,0,253,33,254,112,0,0,0,0,37,41,18,112,0,0,0,0,37,37,18,112,0,0,0,0,37,33,18,32,0,0,0,0,37,33,254,32,0,0,0,0,37,37,18,32,0,0,0,0,69,37,18,0,0,0,0,0,69,41,18,32,0,0,0,0,153,233,254,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,128,16,128,1,0,16,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,120,144,16,128,1,0,16,32,0,0,0,0,0,56,130,4,4,56,0,0,0,0,0,0,0,8,136,32,254,1,0,60,32,0,0,0,0,0,68,130,12,12,68,0,0,0,0,0,0,0,8,136,124,130,1,0,33,254,0,0,0,0,0,130,130,12,12,130,0,0,0,0,0,0,0,8,128,69,2,17,16,65,34,0,0,0,0,0,130,130,20,20,130,0,0,0,0,0,0,0,255,252,69,2,17,16,189,34,0,0,0,0,0,128,130,20,20,130,0,0,0,0,0,0,0,8,128,68,66,17,16,17,34,0,0,0,0,0,128,130,36,36,130,0,0,0,0,0,0,0,8,128,124,66,33,8,17,34,0,0,0,0,0,158,130,36,36,130,0,0,0,0,0,0,0,14,136,68,34,33,8,253,254,0,0,24,0,0,130,130,68,68,130,0,0,0,0,0,0,0,24,80,68,34,65,4,17,34,0,0,24,0,0,130,130,68,68,130,0,0,0,0,0,0,0,232,80,68,2,65,2,16,32,0,0,0,0,0,130,130,132,132,130,0,0,0,0,0,0,0,8,32,68,2,129,0,16,32,0,0,0,0,0,130,130,254,254,130,0,0,0,0,0,0,0,8,98,124,2,1,0,28,32,0,0,0,0,0,68,68,4,4,68,0,0,0,0,0,0,0,8,146,64,4,1,0,48,32,0,0,0,0,0,56,56,4,4,56,0,0,0,0,0,0,0,115,14,64,56,30,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,8,0,0,1,8,32,64,0,8,6,0,0,128,2,0,0,0,0,0,0,130,254,56,0,248,136,0,0,248,136,32,64,0,8,120,0,248,128,2,0,0,0,0,0,0,130,128,68,0,32,136,0,0,32,136,39,252,120,8,8,124,8,128,255,252,0,0,0,0,0,194,128,130,0,32,16,0,0,32,16,32,0,72,8,8,68,8,254,128,4,0,0,0,0,0,194,128,130,0,35,254,0,0,35,254,249,16,75,254,8,68,8,136,128,4,0,0,0,0,0,162,128,128,0,120,144,0,0,120,144,33,8,72,8,255,68,9,8,159,228,0,0,0,0,0,162,128,128,0,74,146,0,0,74,146,114,4,121,8,24,68,249,8,0,64,0,0,0,0,0,146,252,128,0,202,146,255,254,202,146,109,16,72,136,44,68,130,136,1,128,0,0,0,0,0,146,128,128,0,202,148,0,0,202,148,169,16,72,136,42,68,130,144,1,0,0,0,0,0,0,138,128,130,0,73,148,0,0,73,148,160,160,72,72,73,68,128,80,255,252,0,0,0,0,0,138,128,130,0,73,152,0,0,73,152,160,160,72,8,136,68,128,32,1,0,0,0,0,0,0,134,128,130,0,120,144,0,0,120,144,32,64,120,8,136,124,140,32,1,0,0,0,0,0,0,134,128,68,0,64,144,0,0,64,144,32,160,64,8,8,68,176,80,1,0,0,0,0,0,0,130,128,56,0,71,254,0,0,71,254,35,24,64,8,8,68,192,136,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,44,6,0,112,8,0,3,6,14,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+function defaults(){
+ const p=$('preset').selectedIndex;
+ $('cx').value=[7,87,46,7,7,87,7,7][p];$('cy').value=p===2?32:16;
+ $('date').value=p===2?255:0;$('line').checked=p!==2&&p!==5;$('hrs').checked=p!==5;
+ fields.forEach(([f,s],i)=>{f.placeholder='第 '+(i+1)+' 行';f.value=p===2?'':originalLines[i];s.selectedIndex=0});
+}
+function digit(x,y,d){
+ const bits=[63,6,91,79,102,109,125,7,127,111][d];
+ const thin=[3,5].includes($('preset').selectedIndex);
+ const shape=thin?[[2,0,20,2],[22,2,2,17],[22,21,2,17],[2,38,20,2],[0,21,2,17],[0,2,2,17],[2,19,20,2]]:[[4,0,16,4],[20,4,4,14],[20,22,4,14],[4,36,16,4],[0,22,4,14],[0,4,4,14],[4,18,16,4]];shape.forEach(([a,b,w,h],i)=>{if(bits&(1<<i))c.fillRect(x+a,y+b,w,h)})
+}
+function calendar(day,y){
+ let x=6;c.fillStyle=ink[0];
+ function glyph(id){let w=id<10?9:14;for(let j=0;j<15;j++)for(let i=0;i<w;i++)if(font[15*id+j]&(8192>>i))c.fillRect(x+i,y+j,1,1);x+=w}
+ function number(n){for(const a of String(n))glyph(+a)}
+ number(day.getFullYear());glyph(10);number(day.getMonth()+1);glyph(11);number(day.getDate());glyph(12);x+=4;glyph(13);glyph(14);glyph(day.getDay()?14+day.getDay():12)
+}
+// Draw additional static content here. Any HTML Canvas drawing is flattened to two 1-bit planes.
+function glyphIndex(cp){
+ let off=0;
+ for(const [a,b] of spans){if(cp>=a&&cp<=b)return off+cp-a;off+=b-a+1}
+ return 63-32
+}
+function pixelText(ctx,text,mid,cy,width,size){
+ const chars=Array.from(text),units=chars.reduce((n,c)=>n+(c.codePointAt(0)<127?1:2),0);
+ if(units*size/2>width)size=12;
+ const sheet=size===12?pixels12:pixels16;
+ let x=Math.round(mid-Math.min(width,units*size/2)/2);
+ for(const ch of chars){
+  const cp=ch.codePointAt(0),w=cp<127?size/2:size;
+  if(x+w>mid+width/2)break;
+  const pos=glyphIndex(cp)*size*2;
+  for(let j=0;j<size;j++){
+   const mask=sheet.charCodeAt(pos+2*j)*256+sheet.charCodeAt(pos+2*j+1);
+   for(let i=0;i<w;i++)if(mask&(32768>>i))ctx.fillRect(x+i,cy-size/2+j,1,1);
+  }
+  x+=w;
+ }
+}
+function paint(ctx){
+ const preset=$('preset').selectedIndex,right=preset===1||preset===5;
+ if(preset>=6)return;
+ if(art)ctx.drawImage(art,0,0,212,104);
+ if($('line').checked){ctx.fillStyle=ink[1];ctx.fillRect(6,64,200,preset===3?1:2)}
+ fields.forEach(([f,s],i)=>{
+  const w=i<3?76:200;
+  f.title='超长文字按预览裁切';
+  ctx.fillStyle=ink[s.selectedIndex];
+  if(f.value===originalLines[i]){
+   const top=i<3,step=top?8:25,start=top?i*120:360+(i-3)*450;
+   for(let j=0;j<(top?15:18);j++)for(let k=0;k<step*8;k++)
+    if(originalBitmap[start+j*step+(k>>3)]&(128>>(k&7)))ctx.fillRect((top?(right?4:144):6)+k,(top?16+15*i:67+18*(i-3))+j,1,1)
+  }else pixelText(ctx,f.value,i<3?(right?43:169):106,i<3?24+i*15:76+(i-3)*18,w,i<3?12:16);
+ })
+}
+function monthGrid(now,wide){
+ const year=now.getFullYear(),month=now.getMonth(),first=new Date(year,month,1).getDay();
+ const rows=[7,5,5,5,7,2,6,2,2,7,7,1,7,4,7,7,1,7,1,7,5,5,7,1,1,7,4,7,1,7,7,4,7,5,7,7,1,1,1,1,7,5,7,5,7,7,5,7,1,7];
+ function tiny(n,x,y){for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(rows[n*5+j]&(4>>i))c.fillRect(x+i*2,y+j*2,2,2)}
+ const dd=now.getDate();
+ function small(id,x,y,inv=false){
+  const off=glyphIndex(sideChars.codePointAt(id))*24;
+  for(let j=0;j<12;j++){
+   const mask=pixels12.charCodeAt(off+2*j)*256+pixels12.charCodeAt(off+2*j+1);
+   for(let k=0;k<12;k++)if(!!(mask&(32768>>k))!==inv)c.fillRect(x+k,y+j,1,1)
+  }
+ }
+ function label(text,x,y){
+  for(const ch of text){
+   if(ch===' '){x+=4;continue}
+   let id='0123456789年月日星期一二三四五六'.indexOf(ch),w=id<10?9:14;
+   for(let j=0;j<15;j++)for(let k=0;k<w;k++)if(font[id*15+j]&(8192>>k))c.fillRect(x+k,y+j,1,1);
+   x+=w
+  }
+ }
+ c.fillStyle=ink[0];
+ if(wide){
+  c.fillRect(148,0,1,104);for(const y of [16,47,81])c.fillRect(154,y,55,1);
+  const days=Date.UTC(year,month,dd)/86400000;
+  let d=days-lunarBase,cycle=15;
+  for(const v of lunations){
+   if((v&31)===1)cycle=(cycle+1)%60;
+   const len=29+(v>>5);
+   if(d>=len){d-=len;continue}
+   d++;let m=v&15;
+   if(v&16)small(14,150,65);
+   small(m===1?11:m===11?12:m===12?13:m,162,65);small(15,174,65);
+   small(d<=10?16:d===20?2:d===30?3:d<20?10:17,186,65);small(d%10||10,198,65);break
+  }
+  small(23+cycle%10,157,33);small(33+cycle%12,169,33);small(45+cycle%12,181,33);small(20,193,33);
+  const th=days+3-(days+3)%7,jan=Date.UTC(new Date(th*86400000).getUTCFullYear(),0,1)/86400000;
+  const week=1+Math.floor((th-jan)/7);
+  c.fillStyle=ink[1];label(String(year),157,17);small(20,193,19);label((month+1)+'月',month>=9?165:170,49);
+  small(18,158,87);tiny(Math.floor(week/10),173,88);tiny(week%10,181,88);small(19,190,87);
+ }else label(year+'年'+(month+1)+'月 星期'+'日一二三四五六'[now.getDay()],6,0);
+ const origin=wide?1:65;
+ for(let k=0;k<7;k++){
+  const x=origin+21*k,y=wide?1:16;c.fillStyle=ink[+(k===0||k===6)];
+  c.fillRect(x,y,4,12);small(k,x+4,y,true);c.fillRect(x+16,y,5,12)
+ }
+ for(let k=0;k<new Date(year,month+1,0).getDate();k++){
+  const col=(first+k)%7,base=origin+21*col,x=base+(k<9?7:3),y=(wide?17:31)+Math.floor((first+k)/7)*(wide?14:12);
+  c.fillStyle=ink[+(dd!==k+1&&(col===0||col===6))];
+  if(k>=9)tiny(Math.floor((k+1)/10),x,y);
+  tiny((k+1)%10,x+(k<9?0:8),y);
+  if(dd===k+1){
+   c.fillStyle=ink[1];
+   const edge=[5,2,1,0,0,0,0];
+   edge.forEach((l,i)=>{
+    const w=i?Math.max(1,edge[i-1]-l):5;
+    for(const u of [base+l,base+20-l-w])for(const v of [y-2+i,y+11-i])c.fillRect(u,v,w,1)
+   })
+  }
+ }
+}
+function draw(){
+ const preset=$('preset').selectedIndex,month=preset>=6;
+ const flags=[0,0,0,2,32,6,8,16][preset];
+ $('lines').hidden=$('options').hidden=month;
+ $('hrs').parentNode.style.display=month?'none':'flex';
+ $('note').textContent=(month?'周日开头，红圈标出今天。':'')+(preset===4?'原版隐藏温度。':'右上角为价签芯片温度，全刷时更新。预览显示占位符。');
+ queue=[];const x=+$('cx').value,y=+$('cy').value,dy=+$('date').value,h=$('hrs').checked;
+ c.fillStyle='white';c.fillRect(0,0,212,104);paint(c);
+ const ty=y===16&&(dy===255||dy<y||dy>=y+43)?y+3:y;
+ const showTemp=preset!==4&&(y>=16||x+119<=166);
+ c.fillStyle='white';if(showTemp)c.fillRect(166,0,46,15);c.fillRect(x,y,119,40+ty-y);if(dy!==255)c.fillRect(0,dy,212,15);
+ const img=c.getImageData(0,0,212,104),p=img.data,b=new Uint8Array(2756),r=b.slice();
+ for(let i=0;i<212*104;i++){
+  const [R,G,B]=[p[i*4],p[i*4+1],p[i*4+2]],color=R>G+48&&R>B+40?2:R+2*G+B<650?1:0;
+  if(color){let u=i%212,v=Math.floor(i/212);(color===2?r:b)[u*13+12-(v>>3)]|=1<<(v&7)}
+  p.set([[255,255,255],[20,20,20],[189,32,29]][color],4*i)
+ }
+ c.putImageData(img,0,0);
+ const now=new Date(),hh=preset===5?(now.getHours()%12||12):now.getHours(),mm=now.getMinutes();
+ if(dy!==255&&!month)calendar(now,dy);
+ if(showTemp){
+  c.fillStyle=ink[0];
+  [21,21,22,23].forEach((id,n)=>{for(let j=0;j<15;j++)for(let k=0;k<9;k++)if(font[15*id+j]&(8192>>k))c.fillRect(175+9*n+k,j,1,1)})
+ }
+ if(month){
+  monthGrid(now,preset===6);
+  if(preset===7){
+   c.fillStyle=ink[1];digit(5,17,Math.floor(hh/10));digit(33,17,hh%10);
+   c.fillStyle=ink[0];digit(5,59,Math.floor(mm/10));digit(33,59,mm%10)
+  }
+ }else{
+ c.fillStyle=ink[+h];digit(x,ty,Math.floor(hh/10));digit(x+28,ty,hh%10);
+ c.fillStyle=ink[0];c.fillRect(x+58,ty+10,4,4);c.fillRect(x+58,ty+26,4,4);digit(x+67,ty,Math.floor(mm/10));digit(x+95,ty,mm%10);
+ }
+ try{
+  queue=parts(b,r,x,y,dy,month||h,flags);$('progress').textContent=queue.length+' 包 · NFC';
+  if(!mode)$('write').disabled=false;
+ }catch(e){$('progress').textContent=e.message;$('write').disabled=true}
+}
+function point(e){const z=face.getBoundingClientRect();return [(e.clientX-z.left)*212/z.width,(e.clientY-z.top)*104/z.height]}
+face.onpointerdown=e=>{if(mode||$('preset').selectedIndex>=6)return;const [x,y]=point(e),u=x-$('cx').value,v=y-$('cy').value;if(u>=0&&u<119&&v>=0&&v<40){drag=[u,v];face.setPointerCapture(e.pointerId)}};
+face.onpointermove=e=>{if(!drag)return;let [x,y]=point(e);$('cx').value=Math.max(0,Math.min(93,Math.round(x-drag[0])));$('cy').value=Math.max(0,Math.min(64,8*Math.round((y-drag[1])/8)));draw()};
+face.onpointerup=face.onpointercancel=()=>drag=null;
+$('art').onchange=async e=>{try{art=await createImageBitmap(e.target.files[0]);draw()}catch{statusEl.textContent='无法读取图片'}};
+$('clear').onclick=()=>{art=null;$('art').value='';draw()};
+$('preset').onchange=()=>{defaults();draw()};
+function draft(){
+ let data='';
+ if(art){
+  const tmp=document.createElement('canvas');tmp.width=212;tmp.height=104;tmp.getContext('2d').drawImage(art,0,0,212,104);data=tmp.toDataURL();
+ }
+ return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,data})
+}
+$('save').onclick=()=>{
+ try{const s=draft();if(window.GuTag)GuTag.save(s);else localStorage.setItem('gu440-draft',s);statusEl.textContent='草稿已留在这台设备上。'}
+ catch{statusEl.textContent='当前环境不允许保存本地草稿。'}
+};
+$('load').onclick=async()=>{
+ try{
+  const d=JSON.parse(window.GuTag?GuTag.load():localStorage.getItem('gu440-draft'));
+  if(!d)throw Error();
+  if(d.data){const img=new Image();img.src=d.data;await img.decode();art=img}else art=null;
+  $('preset').selectedIndex=d.preset;defaults();fields.forEach(([f,s],i)=>{f.value=d.txt[i][0];s.selectedIndex=d.txt[i][1]});
+  $('cx').value=d.x;$('cy').value=d.y;$('date').value=Number(d.date)===2?0:d.date;$('hrs').checked=d.hrs;$('line').checked=d.line;
+  $('art').value='';draw();statusEl.textContent='已载入本机草稿。';
+ }catch{statusEl.textContent='没有可用的本地草稿。'}
+};
+$('controls').oninput=draw;defaults();draw();
+setInterval(()=>{let m=new Date().getMinutes();if(!mode&&m!==last){last=m;draw()}},5000);
+let ac=null;
+function nativeResult(done,text){if(done)finish(text);else statusEl.textContent=text}
+function lock(v){mode=v;$('controls').disabled=$('write').disabled=$('sync').disabled=!!v;$('cancel').hidden=!v;if(!v)draw()}
+function finish(text){if(ac)ac.abort();ac=null;lock(0);statusEl.textContent=text}
+$('cancel').onclick=()=>{if(window.GuTag)GuTag.stop();finish('已停止。再次写入同一画面可以续传。')};
+async function start(sync){
+ if(window.GuTag){
+   lock(1);
+   statusEl.textContent='请碰一下目标价签';
+   GuTag.send(sync?'':queue.map(a=>btoa(String.fromCharCode(...a))).join(','));
+   return
+ }
+ if(!window.NDEFReader||!isSecureContext){statusEl.textContent='写入需要安卓 Chrome 和 HTTPS。当前可编辑和预览。';return}
+ const jobs=sync?[new Uint8Array(700)]:queue;
+ if(!jobs.length){statusEl.textContent='请先检查画布位置。';return}
+ let index=0,serial='',busy=false,first=true;
+ const reader=new NDEFReader(),ctrl=new AbortController();ac=ctrl;const signal=ctrl.signal;
+ lock(1);statusEl.textContent='请碰一下目标价签';
+ reader.onreadingerror=()=>statusEl.textContent='读取失败，请移开后重新贴近';
+ reader.onreading=async e=>{
+  if(busy||signal.aborted)return;
+  busy=true;
+  try{
+   if(serial&&e.serialNumber!==serial)throw Error('请使用同一张价签');
+   serial=e.serialNumber;
+   const rec=e.message.records.find(r=>r.mediaType===mime);
+   if(!rec&&e.message.records.some(r=>r.recordType!=='empty'))throw Error('标签有其他内容，已跳过');
+   const p=unpackRecord(rec?.data);
+   if(!sync&&p&&p.index<jobs.length&&jobs[p.index].every((v,k)=>p.body[k]===v)){
+    if(!p.ack&&!first){statusEl.textContent='上一包还没处理好，请移开约 5 秒再碰。';return}
+    index=p.ack?p.index+1:0;
+    if(index===jobs.length)index=0;
+   }else if(!first)throw Error('未读到上一包，请重新贴近');
+   const data=message(sync?8:index,jobs[index]);
+   statusEl.textContent='正在写入，请保持贴近…';
+   await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
+   first=false;
+   if(index+1===jobs.length){finish(sync?'校时数据已写入，请移开手机。':'最后一包已写入，请移开手机，等价签完成全刷。');return}
+   statusEl.textContent='已写 '+(index+1)+' / '+jobs.length+' 包。请移开约 4 秒，再碰一次继续。';
+  }catch(err){if(!signal.aborted)statusEl.textContent=err.message+' · 请移开再碰或结束传输'}
+  finally{busy=false}
+ };
+ try{await reader.scan({signal})}catch(err){if(!signal.aborted)finish(err.message)}
+}
+$('write').onclick=()=>start(false);$('sync').onclick=()=>start(true);
+</script></html>

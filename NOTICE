@@ -1,0 +1,33 @@
+ses-gu440-clock — Third-Party Notices & Attributions
+====================================================
+
+Project Code & Documentation
+----------------------------
+Licensed under the GNU General Public License v3.0 (GPL-3.0).
+See LICENSE for the full license text.
+
+Bundled Font Bitmaps (SIL OFL 1.1)
+----------------------------------
+The pre-rendered glyph tables in:
+  - firmware/cc2510/classic.h
+  - firmware/cc2510/lunar.h
+  - web/pixels.js
+  - web/GU440.html (embedded copy)
+
+are derived from the following open-source pixel fonts licensed under
+the SIL Open Font License 1.1 (see LICENSES/SIL-OFL-1.1.txt):
+  - ZhengGeDianHei 16 (正格点黑 16) — Copyright 2026, yzdnn
+  - DotGothic16 — Copyright 2020 The DotGothic16 Project Authors
+    (https://github.com/fontworks-fonts/DotGothic16)
+  - Fusion Pixel Font 12px Monospaced zh_hans (缝合像素字体 12 简体等宽版)
+    (https://github.com/TakWolf/fusion-pixel-font)
+
+Hardware & Protocol References
+------------------------------
+- Pin assignments and base EPD flow reference:
+  andrei-tatar/imagotag-hack (firmware/, commit dc0145f1e48d0131240a57750aaa8514d024423c)
+- Fast / monochrome partial-update reference:
+  ZinggJM/GxEPD2 (GxEPD2_213_flex.cpp)
+- Datasheets & technical notes:
+  TI SWRS055G (CC2510Fx datasheet), TI SWRA124, NXP NT3H2111/NT3H2211,
+  Good Display GDEW0213Z16, and Pervasive Displays EPD documentation.

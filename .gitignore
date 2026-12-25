@@ -1,0 +1,54 @@
+# Build artifacts, logs & browser test caches
+build/
+replay.bin
+*.ihx
+*.asm
+*.lst
+*.rst
+*.sym
+*.map
+*.mem
+*.lk
+*.rel
+*.class
+*.dex
+*.log
+
+# Private signing keys & locally built/debug-signed APKs
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+*.apk
+
+# Local device dumps, readbacks & backups
+*readback*.bin
+*dump*.bin
+*backup*.bin
+*_factory*.bin
+
+# Personal / local environment & secrets
+.env
+.env.*
+!.env.example
+*.local.*
+tmp/
+*.tmp
+*.bak
+*.orig
+
+# Python / Node caches
+__pycache__/
+*.py[cod]
+.venv/
+node_modules/
+
+# OS / Editor junk & cloud sync conflicts
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.swp
+*~
+*-*MacBook*
+*-DESKTOP-*
