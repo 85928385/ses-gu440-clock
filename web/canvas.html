@@ -433,15 +433,34 @@ async function start(sync){
     }
    }
    const data=message(sync?8:index,jobs[index]);
-   statusEl.textContent='正在写入第 '+(sync?'校时':(index+1)+' / '+jobs.length)+' 包，请保持贴近…';
-   try{
-    await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
-   }catch(writeErr){
+   const label=sync?'校时':(index+1)+' / '+jobs.length;
+   statusEl.textContent='正在写入第 '+label+' 包，请紧贴天线保持不动…';
+   let writeOk=false,lastErr=null;
+   for(let attempt=0;attempt<2;attempt++){
     if(signal.aborted)return;
+    try{
+     await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
+     writeOk=true;break;
+    }catch(writeErr){
+     lastErr=writeErr;
+     if(signal.aborted)return;
+     // Retry once in place for transient RF dips or NT3H2111 I2C busy locks.
+     if(attempt===0&&/io error|notreadable|network/i.test(String(writeErr.message||writeErr.name))){
+      statusEl.textContent='接触抖动，正在原地重试第 '+label+' 包，请保持不动…';
+      await new Promise(res=>setTimeout(res,150));
+      continue;
+     }
+     break;
+    }
+   }
+   if(!writeOk){
+    navigator.vibrate?.([30,40,30]);
     retrySame=true;showRecovery(true);
-    statusEl.textContent='第 '+(sync?'校时':(index+1)+' / '+jobs.length)+' 包写入失败（'+writeErr.message+'）。再碰一次自动重写该包。';
+    const reason=/io error/i.test(String(lastErr?.message||''))?'接触中断或芯片正忙（需紧贴天线约 0.5 秒不动）':(lastErr?.message||'未知错误');
+    statusEl.textContent='第 '+label+' 包写入失败：'+reason+'。请重新贴稳再试（会自动重写该包）。';
     return;
    }
+   navigator.vibrate?.(40);
    lastWritten=index;retrySame=false;missCount=0;
    if(index+1===jobs.length){finish(sync?'校时数据已写入，请移开手机。':'最后一包已写入，请移开手机，等价签完成全刷。');return}
    showRecovery(true);
