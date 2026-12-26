@@ -7,9 +7,9 @@
 [![Display](https://img.shields.io/badge/Display-2.2%22%20212%C3%97104%20BWR-red.svg)](#硬件支持)
 [![Web NFC](https://img.shields.io/badge/Config-Web%20NFC-orange.svg)](web/GU440.html)
 
-面向 **SES-imagotag Vusion 2.2（`GU440`）** 系列 212×104 黑白红三色墨水屏的开源 **NFC 时钟固件**（附带配套网页校时与表盘编辑工具），两款硬件型号均为 **`GU440`**，同时支持 **`CC2510F32`（板号 `023B` / `EDG3-0220-A`）** 与 **`EFR32FG22`（板号 `RFRTx023L` / `EDG3-0220-B`）** 两套主控方案以及 **`FS` / `JS`** 两个屏幕家族。因为这两款价签本身没有蓝牙，所以通过板载 NFC 碰一碰完成校时、切换表盘与修改底图。
+面向 **SES-imagotag Vusion 2.2（`GU440`）** 系列 212×104 黑白红三色墨水屏的开源 **NFC 时钟固件**（附带配套网页校时与表盘编辑工具），两款硬件型号均为 **`GU440`**，同时支持 **`CC2510F32`（板号 `RFRTx023B` / `EDG3-0220-A`）** 与 **`EFR32FG22`（板号 `RFRTx023L` / `EDG3-0220-B`）** 两套主控方案以及 **`FS` / `JS`** 两个屏幕家族。因为这两款价签本身没有蓝牙，所以通过板载 NFC 碰一碰完成校时、切换表盘与修改底图。
 
-> **项目简介（English）**：Open-source NFC clock firmware for SES-imagotag Vusion 2.2 GU440 (`CC2510F32` board `023B` / EDG3-0220-A and `EFR32FG22` board `RFRTx023L` / EDG3-0220-B) supporting both `FS` and `JS` 212×104 BWR panels. Licensed under GPL-3.0.
+> **项目简介（English）**：Open-source NFC clock firmware for SES-imagotag Vusion 2.2 GU440 (`CC2510F32` board `RFRTx023B` / EDG3-0220-A and `EFR32FG22` board `RFRTx023L` / EDG3-0220-B) supporting both `FS` and `JS` 212×104 BWR panels. Licensed under GPL-3.0.
 
 > **快速入口**
 > - **接线、解锁与刷入教程（双平台完整版）**：[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)（含 CC2510 `ESP32-S3 CherryDAP` CC-Debug 接线图，以及 EFR32FG22 免 `nRST` DCI 解锁与 SWD 防偷电指南）
@@ -55,7 +55,7 @@
 
 | 型号 | 主控 | 屏幕 | 存储 / NFC | 调试接口 | 当前状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| SES-imagotag Vusion 2.2（`GU440`，板号 `023B` / `EDG3-0220-A`） | TI **CC2510F32**（8104） | 212×104 黑白红（`SE2213FS` / `SE2213JS`） | W25X10 双槽 / 1K NTAG（`0x55`） | 正面 CC-Debug（ESP32-S3 CherryDAP） | **已支持**（画布版 + 经典版） |
+| SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023B` / `EDG3-0220-A`） | TI **CC2510F32**（8104） | 212×104 黑白红（`SE2213FS` / `SE2213JS`） | W25X10 双槽 / 1K NTAG（`0x55`） | 正面 CC-Debug（ESP32-S3 CherryDAP） | **已支持**（画布版 + 经典版） |
 | SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023L` / `EDG3-0220-B`） | Silicon Labs **EFR32FG22**（C121GG QFN40，256 KiB Flash / 32 KiB RAM） | 212×104 黑白红（`SE2213JS0E1` / `JS0C2` / `FS`） | 片内双槽（`0x3C000/0x3E000`）/ `NT3H2111`（`0x55`） | 背面 SWD（DAPLink，免 `nRST` 解锁） | **已支持**（画布版 + JS 局刷 `1.546 s`） |
 
 > 屏幕料号说明：`SE2213JS0E1` 为 OEM 定制料号，对应公开标准型号 **Pervasive Displays `E2213JS0C1 / 0C2`**（规格书 `1P227-00`，24-pin FPC、w.iTC、每帧 2,756 字节）；详细参数与 OTP 实测见 [docs/refresh-notes.zh-CN.md](docs/refresh-notes.zh-CN.md)。
@@ -64,7 +64,7 @@
 
 > **注意**：全部信号为 **3.3 V 电平**，禁止接 5 V；严禁同时装电池和接外部 `3.3 V`；不要同时连接两个目标板。完整解锁、防偷电与刷写步骤见 [docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)。
 
-#### CC2510F32（`GU440`，板号 `023B` / `EDG3-0220-A`，正面 CC-Debug）
+#### CC2510F32（`GU440`，板号 `RFRTx023B` / `EDG3-0220-A`，正面 CC-Debug）
 
 ![CC2510 / ESP32-S3 CherryDAP CC-Debug 接线图](docs/images/cc2510-wiring.jpg)
 

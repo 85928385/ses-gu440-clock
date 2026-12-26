@@ -1,6 +1,6 @@
 # CC2510F32 预编译固件
 
-本目录存放面向已解锁 **SES-imagotag Vusion 2.2（`GU440`，板号 `023B` / `EDG3-0220-A`，CC2510F32 / 8104）** 的通用预编译时钟固件镜像，校验和见 [SHA256SUMS.txt](SHA256SUMS.txt)。
+本目录存放面向已解锁 **SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023B` / `EDG3-0220-A`，CC2510F32 / 8104）** 的通用预编译时钟固件镜像，校验和见 [SHA256SUMS.txt](SHA256SUMS.txt)。
 
 | 文件 | 说明 | 推荐用途 |
 | :--- | :--- | :--- |
