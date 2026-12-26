@@ -28,9 +28,9 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 <section><label><input type="checkbox" id="line" checked>红色分隔线</label><button id="clear">移除底图</button></section>
 <section><label>缩放 <select id="fit"><option value="cover">裁切填满</option><option value="contain">完整适应</option></select></label><label>模式 <select id="dither"><option value="anime">动漫网点</option><option value="fs">色彩抖动</option><option value="bayer">有序网点</option><option value="none">无抖动</option></select></label></section>
 <section><label style="flex:1">左右<input type="range" id="panX" min="0" max="100" value="50" style="flex:1"></label><label style="flex:1">上下<input type="range" id="panY" min="0" max="100" value="50" style="flex:1"></label></section>
-<section><label style="flex:1">放大<input type="range" id="zoom" min="100" max="300" value="100" style="flex:1"></label><label style="flex:1">亮度<input type="range" id="bright" min="-50" max="60" value="10" style="flex:1"></label></section>
+<section><label style="flex:1">放大<input type="range" id="zoom" min="100" max="300" value="100" style="flex:1"></label><label style="flex:1">亮度<input type="range" id="bright" min="-60" max="60" value="0" style="flex:1"></label><label style="flex:1">红度<input type="range" id="redAmt" min="0" max="100" value="45" style="flex:1"></label></section>
 <input id="art" type="file" accept="image/png,image/jpeg,image/webp">
-<p>二次元图推荐「动漫网点」并把「上下」滑块拉靠左（对准脸部）、按需放大；已避开肤色/浅黄误出红点，只保留正红与粉红。日期和时间始终覆盖底图。</p>
+<p>屏幕只有 212×104 黑白红三色，蓝/绿/紫本身无对应墨水，单人大头特写效果最好。想让粉/紫红多出红点右拉「红度」，过亮/过暗调「亮度」。</p>
 </details>
 </fieldset>
 <hr>
@@ -113,7 +113,7 @@ function drawArt(ctx){
   t.drawImage(art,sx,sy,cw,ch,0,0,tw,th);
  }
  const img=t.getImageData(0,0,tw,th),p=img.data;
- const mode=$('dither').value,br=+$('bright').value||0;
+ const mode=$('dither').value,br=+$('bright').value||0,ra=+$('redAmt').value/100;
  const pal=[[255,255,255],[20,20,20],[189,32,29]];
  const quant=[[255,255,255],[0,0,0],[215,28,26]];
  const clamp=v=>v<0?0:v>255?255:v;
@@ -121,48 +121,53 @@ function drawArt(ctx){
   // Reject warm skin/peach/blonde/orange where G is noticeably higher than B.
   const maxC=Math.max(R,G,B),minC=Math.min(R,G,B);
   const sat=maxC>0?(maxC-minC)/maxC:0;
-  return R>G+42&&R>B+42&&R>80&&sat>0.34&&(R-G)>(G-B)*1.5;
+  const coolPink=B>=G-4;
+  const minDiff=coolPink?(46-ra*30):(66-ra*34);
+  const minSat=coolPink?(0.26-ra*0.14):(0.42-ra*0.14);
+  if(R<=72||sat<minSat||R-G<minDiff||R-B<minDiff-6)return false;
+  if(!coolPink&&(R-G)<=(G-B)*(1.85-ra*0.5))return false;
+  return true;
  }
  function pick(R,G,B,allowRed){
   const lum=0.299*R+0.587*G+0.114*B;
-  if(mode==='none')return allowRed?2:lum<136?1:0;
+  if(mode==='none')return allowRed?2:lum<132?1:0;
   if(allowRed){
    const d0=(R-255)**2*2+(G-255)**2*4+(B-255)**2*3;
    const d1=R*R*2+G*G*4+B*B*3;
    const d2=(R-215)**2*2+(G-28)**2*4+(B-26)**2*3;
-   if(d2<=d0&&d2<=d1)return 2;
+   if(d2<=d0+ra*12000&&d2<=d1)return 2;
   }
-  return lum<132?1:0;
+  return lum<128?1:0;
  }
  if(br){
   for(let i=0;i<tw*th*4;i+=4){p[i]=clamp(p[i]+br);p[i+1]=clamp(p[i+1]+br);p[i+2]=clamp(p[i+2]+br)}
  }
  if(mode==='anime'){
-  // Manga-style crisp output: slight luminance unsharp mask + clean highlights + Bayer screentone.
+  // Adaptive manga-style screentone: preserve dark-hair detail & avoid blowing out bright art.
   const lum=new Float32Array(tw*th);
-  for(let i=0;i<tw*th;i++){const j=i*4;lum[i]=0.299*p[j]+0.587*p[j+1]+0.114*p[j+2]}
+  let mean=0;
+  for(let i=0;i<tw*th;i++){const j=i*4;const l=0.299*p[j]+0.587*p[j+1]+0.114*p[j+2];lum[i]=l;mean+=l}
+  mean/=tw*th;
+  const shift=clamp((138-mean)*0.45,-28,26);
   const mat=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
    const idx=y*tw+x,i=idx*4,R=p[i],G=p[i+1],B=p[i+2];
    const l=lum[idx];
    let avg=l;
    if(x>0&&x<tw-1&&y>0&&y<th-1)avg=(lum[idx-1]+lum[idx+1]+lum[idx-tw]+lum[idx+tw])*0.25;
-   // Boost dark edges (eyes, hair lines, mouth) without haloing bright skin.
    const edge=l-avg;
-   let v=l+(edge<-4?edge*1.35:edge*0.45);
-   v=clamp((v-128)*1.18+138);
+   let v=l+shift+(edge<-3?edge*1.45:edge*0.4);
+   v=clamp((v-128)*1.12+128);
    let k=0;
    if(isRed(R,G,B)){
-    const tBias=(mat[(y&3)*4+(x&3)]/16-0.5)*56;
-    const d0=(R+tBias-255)**2*2+(G+tBias-255)**2*4+(B+tBias-255)**2*3;
-    const d1=(R+tBias)**2*2+(G+tBias)**2*4+(B+tBias)**2*3;
-    const d2=(R+tBias-215)**2*2+(G+tBias-28)**2*4+(B+tBias-26)**2*3;
-    k=(d2<=d0&&d2<=d1)?2:(v<110?1:0);
+    const redness=Math.min(1,Math.max(0,(R-Math.min(G,B))/(190-ra*70)));
+    const bayer=mat[(y&3)*4+(x&3)]/16;
+    if(redness>bayer+0.08)k=2;
+    else k=v<88?1:0;
    }else{
-    // Pure white for bright skin/sky; sharp black for dark lineart; gentle screentone for mid hair.
-    if(v>=192)k=0;
-    else if(v<=92)k=1;
-    else k=v<92+(mat[(y&3)*4+(x&3)]+0.5)*6.25?1:0;
+    if(v>=214)k=0;
+    else if(v<=54)k=1;
+    else k=v<54+(mat[(y&3)*4+(x&3)]+0.5)*10.0?1:0;
    }
    p[i]=pal[k][0];p[i+1]=pal[k][1];p[i+2]=pal[k][2];p[i+3]=255;
   }
@@ -336,7 +341,7 @@ function draft(){
   }
   data=tmp.toDataURL();
  }
- return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,panX:$('panX').value,panY:$('panY').value,zoom:$('zoom').value,bright:$('bright').value,data})
+ return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,panX:$('panX').value,panY:$('panY').value,zoom:$('zoom').value,bright:$('bright').value,redAmt:$('redAmt').value,data})
 }
 $('save').onclick=()=>{
  try{const s=draft();if(window.GuTag)GuTag.save(s);else localStorage.setItem('gu440-draft',s);statusEl.textContent='草稿已留在这台设备上。'}
@@ -350,7 +355,7 @@ $('load').onclick=async()=>{
   $('preset').selectedIndex=d.preset;defaults();fields.forEach(([f,s],i)=>{f.value=d.txt[i][0];s.selectedIndex=d.txt[i][1]});
   $('cx').value=d.x;$('cy').value=d.y;$('date').value=Number(d.date)===2?0:d.date;$('hrs').checked=d.hrs;$('line').checked=d.line;
   $('fit').value=d.fit||'cover';$('dither').value=d.dither||'anime';
-  $('panX').value=d.panX??50;$('panY').value=d.panY??50;$('zoom').value=d.zoom??100;$('bright').value=d.bright??10;
+  $('panX').value=d.panX??50;$('panY').value=d.panY??50;$('zoom').value=d.zoom??100;$('bright').value=d.bright??0;$('redAmt').value=d.redAmt??45;
   $('art').value='';draw();statusEl.textContent='已载入本机草稿。';
  }catch{statusEl.textContent='没有可用的本地草稿。'}
 };
