@@ -193,7 +193,8 @@ Android 配套应用构建需要 JDK 11、Android SDK Platform 32 与 Build Tool
 - [x] 双平台硬件接线、DCI 解锁与刷入指南（[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)）
 - [ ] 实板验证交叉组合 `cc2510/canvas-js.bin` 与 `efr32fg22/fs.bin`
 - [ ] 开机自动读取屏幕 OTP 识别 `FS / JS` 家族，合并为单主控单固件
-- [ ] 完善 EFR32FG22 手机端 NFC 实传、同步更新 Android 配套应用并补齐长期功耗与走时实测
+- [x] EFR32FG22 手机端 NFC 实传验证通过
+- [ ] 同步更新 Android 配套应用并补齐长期功耗与走时实测
 
 ---
 
