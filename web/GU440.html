@@ -35,7 +35,7 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 </fieldset>
 <hr>
 <section><button id="write" class="primary">写入钟面并校时</button><button id="sync">只校时</button></section>
-<button hidden id="cancel">结束传输</button>
+<section id="txActions"><button hidden id="retry">重发当前包</button><button hidden id="restart">从第 1 包重发</button><button hidden id="cancel">结束传输</button></section>
 <output id="status" aria-live="polite"></output>
 <small>只靠近已刷画布版的价签。写入会覆盖 NFC 上的内容。每包碰一次，中间移开约 4 秒。最后一包写完即可移开。只校时会调用 Flash 中的钟面。</small>
 </main>
@@ -401,11 +401,13 @@ $('load').onclick=async()=>{
 };
 $('controls').oninput=draw;defaults();draw();
 setInterval(()=>{let m=new Date().getMinutes();if(!mode&&m!==last){last=m;draw()}},5000);
-let ac=null;
+let ac=null,txCtrl=null;
 function nativeResult(done,text){if(done)finish(text);else statusEl.textContent=text}
-function lock(v){mode=v;$('controls').disabled=$('write').disabled=$('sync').disabled=!!v;$('cancel').hidden=!v;if(!v)draw()}
+function lock(v){mode=v;$('controls').disabled=$('write').disabled=$('sync').disabled=!!v;$('cancel').hidden=!v;if(!v){$('retry').hidden=$('restart').hidden=true;txCtrl=null;draw()}}
 function finish(text){if(ac)ac.abort();ac=null;lock(0);statusEl.textContent=text}
 $('cancel').onclick=()=>{if(window.GuTag)GuTag.stop();finish('已停止。再次写入同一画面可以续传。')};
+$('retry').onclick=()=>{if(txCtrl)txCtrl.retry()};
+$('restart').onclick=()=>{if(txCtrl)txCtrl.restart()};
 async function start(sync){
  if(window.GuTag){
    lock(1);
@@ -416,10 +418,23 @@ async function start(sync){
  if(!window.NDEFReader||!isSecureContext){statusEl.textContent='写入需要安卓 Chrome 和 HTTPS。当前可编辑和预览。';return}
  const jobs=sync?[new Uint8Array(700)]:queue;
  if(!jobs.length){statusEl.textContent='请先检查画布位置。';return}
- let index=0,serial='',busy=false,first=true;
+ let index=0,lastWritten=-1,serial='',busy=false,retrySame=false,missCount=0;
  const reader=new NDEFReader(),ctrl=new AbortController();ac=ctrl;const signal=ctrl.signal;
+ const sameBody=(p,body)=>p&&p.index<jobs.length&&jobs[p.index].every((v,k)=>p.body[k]===v);
+ const showRecovery=show=>{$('retry').hidden=$('restart').hidden=sync||!show};
+ txCtrl={
+  retry(){
+   index=Math.max(0,lastWritten>=0?lastWritten:index);
+   retrySame=true;missCount=0;
+   statusEl.textContent='请再碰一次价签，将直接重写第 '+(index+1)+' / '+jobs.length+' 包。';
+  },
+  restart(){
+   index=0;lastWritten=-1;retrySame=true;missCount=0;
+   statusEl.textContent='请再碰一次价签，将从第 1 / '+jobs.length+' 包重新写入。';
+  }
+ };
  lock(1);statusEl.textContent='请碰一下目标价签';
- reader.onreadingerror=()=>statusEl.textContent='读取失败，请移开后重新贴近';
+ reader.onreadingerror=()=>statusEl.textContent='读取失败，请移开后重新贴近（同一包可自动重试）';
  reader.onreading=async e=>{
   if(busy||signal.aborted)return;
   busy=true;
@@ -428,19 +443,50 @@ async function start(sync){
    serial=e.serialNumber;
    const rec=e.message.records.find(r=>r.mediaType===mime);
    if(!rec&&e.message.records.some(r=>r.recordType!=='empty'))throw Error('标签有其他内容，已跳过');
-   const p=unpackRecord(rec?.data);
-   if(!sync&&p&&p.index<jobs.length&&jobs[p.index].every((v,k)=>p.body[k]===v)){
-    if(!p.ack&&!first){statusEl.textContent='上一包还没处理好，请移开约 5 秒再碰。';return}
-    index=p.ack?p.index+1:0;
-    if(index===jobs.length)index=0;
-   }else if(!first)throw Error('未读到上一包，请重新贴近');
+   if(!sync&&!retrySame){
+    const p=unpackRecord(rec?.data);
+    if(sameBody(p,jobs[p?.index])){
+     missCount=0;
+     if(!p.ack){
+      if(lastWritten===p.index){
+       showRecovery(true);
+       statusEl.textContent='第 '+(p.index+1)+' / '+jobs.length+' 包还没被价签确认，请移开约 4 秒再碰。\n若长期无响应，可点「重发当前包」或「从第 1 包重发」。';
+       return;
+      }
+      index=p.index;
+     }else{
+      index=p.index+1;
+      if(index>=jobs.length){
+       if(lastWritten>=0){finish('全部 '+jobs.length+' 包已确认，等价签完成全刷。');return}
+       index=0;
+      }
+     }
+    }else if(lastWritten>=0){
+     missCount++;
+     index=lastWritten;
+     showRecovery(true);
+     if(missCount<2){
+      statusEl.textContent='未读到第 '+(index+1)+' 包（可能半包或读取抖动）。再碰一次将自动重写该包，也可点下方按钮。';
+      return;
+     }
+     retrySame=true;missCount=0;
+    }
+   }
    const data=message(sync?8:index,jobs[index]);
-   statusEl.textContent='正在写入，请保持贴近…';
-   await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
-   first=false;
+   statusEl.textContent='正在写入第 '+(sync?'校时':(index+1)+' / '+jobs.length)+' 包，请保持贴近…';
+   try{
+    await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
+   }catch(writeErr){
+    if(signal.aborted)return;
+    retrySame=true;showRecovery(true);
+    statusEl.textContent='第 '+(sync?'校时':(index+1)+' / '+jobs.length)+' 包写入失败（'+writeErr.message+'）。再碰一次自动重写该包。';
+    return;
+   }
+   lastWritten=index;retrySame=false;missCount=0;
    if(index+1===jobs.length){finish(sync?'校时数据已写入，请移开手机。':'最后一包已写入，请移开手机，等价签完成全刷。');return}
+   showRecovery(true);
    statusEl.textContent='已写 '+(index+1)+' / '+jobs.length+' 包。请移开约 4 秒，再碰一次继续。';
-  }catch(err){if(!signal.aborted)statusEl.textContent=err.message+' · 请移开再碰或结束传输'}
+  }catch(err){if(!signal.aborted){showRecovery(lastWritten>=0);statusEl.textContent=err.message+' · 请移开再碰或点下方按钮'}}
   finally{busy=false}
  };
  try{await reader.scan({signal})}catch(err){if(!signal.aborted)finish(err.message)}
