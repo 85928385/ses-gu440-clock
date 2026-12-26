@@ -70,8 +70,7 @@ static void test(int t){
     }
 }
 static void web_test(int index, int hour,int minute,int day){
-    char filename[]="build/web0";
-    filename[9]+=index;
+    char filename[32];snprintf(filename,sizeof filename,"build/web%d",index);
     FILE *in=fopen(filename,"rb");assert(in);
     uint8_t p[700],part=0,result=0,mask[2756];
     while(fread(p,1,700,in)==700){
@@ -79,17 +78,42 @@ static void web_test(int index, int hour,int minute,int day){
     }
     fclose(in);
     assert(result==2); mount_canvas();assert(custom && matches(active,p));
+    if(index>=8 && index<=11){
+        static const int dates[]={19763,19777,19884,19945,19983,20007,19740,19762,20116};
+        for(int i=0;i<9;i++){
+            today=dates[i];render(23,59);assert(festival==(i==8?14:i*2));
+            memcpy(mask,frame,sizeof frame);render_red();
+            for(int k=0;k<2756;k++)assert(!(mask[k]&frame[k]));
+        }
+        assert(term_day(24,2)==34); // Feb 4, 2024
+        for(int date=10957;date<=47481;date+=31){
+            today=date;temperature=-20;render(0,0);memcpy(mask,frame,sizeof frame);render_red();
+            for(int k=0;k<2756;k++)assert(!(mask[k]&frame[k]));
+        }
+    }
     today=day; temperature=-128;
     render(hour,minute);memcpy(mask,frame,sizeof frame);
     render_red();
-    char target[]="build/pix0";
-    target[9]+=index;
+    char target[32];snprintf(target,sizeof target,"build/pix%d",index);
     FILE *out=fopen(target,"wb");assert(out);
     for(int y=0;y<104;y++)for(int x=0;x<212;x++){
         int k=x*13+12-(y>>3),bit=1<<(y&7);
         fputc((mask[k]&bit?1:0)+(frame[k]&bit?2:0),out);
     }
     fclose(out);
+    if(index>=8 && index<=11){
+        uint8_t saved[2756];
+        memcpy(saved,frame,2756);
+        snprintf(filename,sizeof filename,"build/cache%d",index);
+        in=fopen(filename,"rb");assert(in && fread(p,1,700,in)==700);fclose(in);
+        memset(nor+SKY_CACHE,255,SKY_BYTES);
+        assert(!stage_part(0,p));
+        memcpy(nor+SKY_CACHE,nor+slot+DATA_START,SKY_BYTES);
+        assert(stage_part(0,p)==2);
+        mount_canvas();assert(matches(active,p));
+        render(hour,minute);assert(!memcmp(mask,frame,2756));
+        render_red();assert(!memcmp(saved,frame,2756));
+    }
     if(month_mode()!=8){
         for(shown=0;shown<59;shown++){
             render(hour,shown);memcpy(mask,frame,sizeof frame);
@@ -123,7 +147,7 @@ int main(int argc,char **argv){
     assert(iso_week(20819)==53);
     assert(iso_week(20822)==1);
     if(argc==4){
-        for(int i=0;i<8;i++)web_test(i,atoi(argv[1]),atoi(argv[2]),atoi(argv[3]));
+        for(int i=0;i<16;i++)web_test(i,atoi(argv[1]),atoi(argv[2]),atoi(argv[3]));
         return 0;
     }
     test(0);test(1);test(2);

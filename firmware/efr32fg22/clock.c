@@ -57,6 +57,9 @@ static void nap(void){
 #endif
 #include "fast.h"
 #ifdef JS_FAST
+#ifdef PANEL_AUTO
+#include "detect.h"
+#endif
 #include "js_fast.h"
 #endif
 #ifdef PANEL_TRIAL
@@ -101,6 +104,10 @@ static void reset(void){
     }
     start_clock();
     poll_tag(1);
+#ifdef PANEL_AUTO
+    detect_panel();
+    fast_disabled=!panel_kind;
+#endif
 #if !defined(JS_FAST) && !defined(PANEL_FS)
     fast_disabled=1;
 #endif

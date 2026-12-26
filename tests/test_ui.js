@@ -17,10 +17,15 @@ const test=`
  $('save').click();fields[0][0].value='changed';await $('load').onclick();
  ensure(fields[0][0].value==='你好','draft');
  const output=[];window.Date=class extends Date{constructor(...args){if(!args.length)super(2026,11,26,15,48,0);else super(...args)}};
- for(let preset=0;preset<8;preset++){
+ for(let preset=0;preset<16;preset++){
    $('preset').selectedIndex=preset;defaults();draw();
-   ensure(queue.length>0,'empty '+preset);ensure((queue[0][9]&62)===[0,0,0,2,32,6,8,16][preset],'flags '+preset);
+   ensure(queue.length>0,'empty '+preset);ensure((queue[0][9]&126)===[0,0,0,2,32,6,8,16,88,120,72,104,0,2,0,2][preset],'flags '+preset);
    output.push({name:$('preset').selectedOptions[0].textContent,png:face.toDataURL(),packets:queue.map(a=>btoa(String.fromCharCode(...a)))});
+   if(preset>=8 && preset<=11){
+     $('preloaded').checked=true;draw();ensure(queue.length===1,'cached packet');
+     output[output.length-1].cache=btoa(String.fromCharCode(...queue[0]));
+     $('preloaded').checked=false;draw();
+   }
    const n=queue.length;writes=0;record=null;
    await start(false);
    for(let i=0;i<n;i++){
@@ -33,6 +38,9 @@ const test=`
    await start(true);await tap();ensure(record.data.getUint8(5)===8,'sync');
    ensure(!mode,'sync complete');
  }
+ $('weight').selectedIndex=0;$('half').checked=true;draw();$('save').click();
+ defaults();await $('load').onclick();
+ ensure((queue[0][9]&6)===4,'style draft');
  document.body.dataset.output=btoa(unescape(encodeURIComponent(JSON.stringify(output))));
  $('preset').selectedIndex=0;defaults();draw();document.body.dataset.result='PASS-'+queue.length
  }catch(e){document.body.dataset.result='FAIL-'+e.message}

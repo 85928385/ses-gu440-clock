@@ -87,10 +87,21 @@ static uint8_t mark(uint16_t a) {
 }
 // Header: GC 02 sequence, CRC16 of lengths+layout+stream, lengths,
 // x, y, date y (255=off), flags, header CRC. Each plane raw or PackBits.
+#include "sky_data.h"
+#ifndef RFRTX023L
+#include "preload.h"
+#define SKY_CACHE 0x8000u
+#endif
 static uint8_t layout_ok(const __xdata uint8_t *p) {
+    if(p[7]&64) return (p[7]==89 || p[7]==121 || p[7]==73 || p[7]==105) &&
+        (word(p)==SKY_BYTES
+#ifndef RFRTX023L
+         || word(p)==2
+#endif
+        ) && word(p+2)==1 && p[4]==7 && p[5]==16 && p[6]==0;
     return word(p)>0 && word(p)<=2756 && word(p+2)>0 && word(p+2)<=2756 &&
         p[4]<=93 && p[5]<=64 && !(p[5]&7) &&
-        (p[6]==255 || (p[6]<=89 && (p[6]+15<=p[5] || p[6]>=p[5]+40))) && p[7]<64 && (!(p[7]&24) || ((p[7]&24)!=24 && p[6]==0));
+        (p[6]==255 || (p[6]<=89 && (p[6]+15<=p[5] || p[6]>=p[5]+40))) && p[7]<64 && (!(p[7]&24) || (p[6]==0 && (p[7]&24)!=24));
 }
 static uint8_t decode(uint16_t a,uint16_t n,uint8_t draw) {
     uint16_t out=0;
@@ -118,11 +129,24 @@ static uint8_t valid_slot(uint16_t a) {
     if(work[0]!='G'||work[1]!='C'||work[2]!=2||crc16(work,14)!=word(work+14)||
         !layout_ok(work+6)) return 0;
     b=word(work+6); r=word(work+8); n=b+r;
+#ifndef RFRTX023L
+    if((work[13]&64) && b==2){
+        c=65535;
+        nor_begin(SKY_CACHE);
+        for(uint16_t i=0;i<SKY_BYTES;i++)c=crc_byte(c,nor_get());
+        nor_end();
+        if(c!=SKY_CRC)return 0;
+        nor_begin(a+DATA_START);
+        uint16_t tag=(uint16_t)nor_get()<<8;
+        tag|=nor_get();nor_end();
+        if(tag!=SKY_CRC)return 0;
+    }
+#endif
     c=crc16(work+6,8);
     nor_begin(a+DATA_START);
     while(n--) c=crc_byte(c,nor_get());
     nor_end();
-    return c==word(work+4) && decode(a+DATA_START,b,0) && decode(a+DATA_START+b,r,0);
+    return c==word(work+4) && ((work[13]&64) || (decode(a+DATA_START,b,0) && decode(a+DATA_START+b,r,0)));
 }
 static void activate(uint16_t a) {
     uint8_t i;
@@ -180,6 +204,14 @@ static uint8_t canvas_plane(uint8_t color) {
 }
 
 #ifndef MOCK_NOR
+#if defined(PANEL_AUTO) && !defined(RFRTX023L)
+// The five-line ROM renderer already provides the default when no slot exists.
+static void init_canvas(void){
+    probe_flash();
+    mount_canvas();
+    logbuf[12]=slot>>8;
+}
+#else
 #include "factory.h"
 // GF requests a one-shot restore via the host date mailbox. Normal GD sync preserves the active layout.
 static void init_canvas(void) {
@@ -202,4 +234,5 @@ static void init_canvas(void) {
     }
     logbuf[12]=slot>>8;
 }
+#endif
 #endif

@@ -225,6 +225,8 @@ def main():
     parser.add_argument("--yes", action="store_true", help="Skip interactive confirmation prompt for --erase")
     parser.add_argument("--timeout", type=float, default=180.0, help="Max polling time in seconds (default: 180)")
     parser.add_argument("--serial", help="Probe unique ID (optional; overrides PROBE_ID)")
+    parser.add_argument("--factory-only", action="store_true",
+                        help="Erase only a confirmed factory lock. Exit 10 if already unlocked.")
     args = parser.parse_args()
 
     if args.erase and not args.yes:
@@ -251,6 +253,12 @@ def main():
         dl = read_se_status(probe)
         if not args.erase:
             return 0
+        if args.factory_only:
+            if dl == 0x02:
+                return 10
+            if dl != 0x27:
+                print("Unknown or transitional lock state. Power-cycle and check the board.")
+                return 4
         if dl is not None and not (dl & 0x02):
             print("ABORT: Device erase is DISABLED on this chip (permanent lock)!", flush=True)
             return 4
@@ -265,11 +273,17 @@ def main():
             print(f"  ERASE RESPONSE = 0x{resp:08x}", flush=True)
             if resp == 0x00000004:
                 print("  SE_RESPONSE_OK! Now unplug/replug the probe USB once to release the hw lock.", flush=True)
+            elif args.factory_only:
+                print("Erase not confirmed. Stopping.")
+                return 5
             elif resp == 0x00010004:
                 print("  SE_RESPONSE_INVALID_COMMAND - cold power-cycle and retry.", flush=True)
                 return 5
         except Exception as e:
             print(f"  (response read: {e} - chip may have reset itself on erase)", flush=True)
+
+            if args.factory_only:
+                return 5
 
         # Quick AP0 check; if still locked, user needs one cold power-cycle.
         time.sleep(2.0)

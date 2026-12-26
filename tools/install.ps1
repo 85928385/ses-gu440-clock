@@ -4,7 +4,9 @@ param(
     [switch]$PrepareNfc,
     [switch]$Replace,
     [switch]$Classic,
+    [switch]$AutoPanel,
     [switch]$Js,
+    [switch]$Js0C1,
     [string]$ToolPath
 )
 $ErrorActionPreference='Stop'
@@ -17,6 +19,9 @@ function Write-Gu440Application([string]$name,[bool]$update) {
     python $tool @options
     if ($LASTEXITCODE -ne 0) {throw "Failed to program $name"}
 }
+if (@(@($Classic,$Js,$Js0C1,$AutoPanel) | Where-Object { $_.IsPresent }).Count -gt 1) {
+    throw 'Select only one of -Classic, -Js, -Js0C1 or -AutoPanel.'
+}
 if ($PrepareNfc) {
     Write-Gu440Application 'prepare.bin' $Replace.IsPresent
     Start-Sleep -Seconds 2
@@ -26,8 +31,5 @@ if ($PrepareNfc) {
         throw 'Unexpected NTAG layout or NFC provisioning failed. Check report.'
     }
 }
-if ($Classic -and $Js) {
-    throw 'Cannot use -Classic and -Js together.'
-}
-$target=if ($Classic) { 'clock.bin' } elseif ($Js) { 'canvas-js.bin' } else { 'canvas.bin' }
+$target=if ($AutoPanel) { 'auto.bin' } elseif ($Classic) { 'clock.bin' } elseif ($Js0C1) { 'canvas-js0c1.bin' } elseif ($Js) { 'canvas-js.bin' } else { 'canvas.bin' }
 Write-Gu440Application $target ($Replace.IsPresent -or $PrepareNfc.IsPresent)

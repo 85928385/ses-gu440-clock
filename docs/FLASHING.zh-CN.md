@@ -1,5 +1,32 @@
 # 接线、解锁与固件刷入指南
 
+## JS 屏开机识别（实验版）
+
+每种主控各有一份 `auto.bin`。启动时用 0xA2 读两次面板前 160 字节，检查分辨率、表头及重复间距。只在两次完全一致并匹配已知布局时启用 56 或 80 字节差分波形。未知布局只走 JS 三色全刷。日志第 24、25 字节（从 0 开始）分别是两次读取的差异掩码、布局长度（0、56 或 80）。读取不改写 OTP。CC2510 同一镜像已在 JS0E1（56）和 JS0C1（80）实测自动选表与换分。EFR32FG22 自动版待上板。
+
+- **仅适用于 JS 屏。** 已采集一片 FS093 样本，当前自动版不会识别为 JS。FS091、FS093 请继续用 FS 固件。没有把读取失败或全 FF 当作 FS 的依据。
+- 保留画布升级用 `tools/install.ps1 -AutoPanel -Replace`（CC2510）或 `python firmware/efr32fg22/device.py flash --file releases/efr32fg22/auto.bin`。CC2510 空槽直接使用内置五行画面，保留自定义画布双槽；自动版采用 PM0，电池续航待测。
+- 翻新擦写用 `ERASE-CC2510-AUTO.cmd` 或 `ERASE-EFR32FG22-AUTO.cmd`，同样会清空画布。构建命令为 `sh firmware/build.sh cc2510 AUTO` 或 `sh firmware/build.sh efr32fg22 AUTO`。
+
+## Windows 一键擦写
+
+**双击立即擦写，无二次确认。只连接目标板，先核对主控与屏幕排线。** 等屏幕停止刷新再操作。脚本放在仓库根目录，依赖同一仓库的工具和发布镜像，不能单独复制。
+
+| 主控 | FS091 / FS093 | JS0E1 / JS0C2 / JS072 |
+| --- | --- | --- |
+| CC2510F32 + CherryDAP | ERASE-CC2510-FS.cmd | ERASE-CC2510-JS.cmd |
+| EFR32FG22 + DAPLink | ERASE-EFR32FG22-FS.cmd | ERASE-EFR32FG22-JS.cmd |
+
+**CC2510 的 JS 屏统一双击 [ERASE-CC2510-JS.cmd](../ERASE-CC2510-JS.cmd)**，与 `ERASE-CC2510-AUTO.cmd` 使用同一个自动版，包含 JS0C1 和 JS0E1。仅在需要固定 80 字节波形时使用 `ERASE-CC2510-JS0C1.cmd`。EFR32FG22 的 JS 入口仍使用 clean.bin。
+
+- 先检查 SHA256，随后擦写、回读校验、发送电脑本地时间。命令行追加 `--dry-run` 只检查镜像、路径和依赖，不打开 USB。
+- CC2510 要有 Python、pyusb、libusb-package 和相邻的 CherryDAP 工程。可用环境变量 `CC2510_TOOL` 指向 `cc2510.py`。识别使用 `--drive-reset`，写入调用同一驱动的 `enter(True)`。B6 先整片擦除解锁，B2 直接进入分页擦写。末页必须为空。脚本逐页写入并回读，覆盖 31 页应用区并核对保留页。请等终端显示完成再断电。
+- **CC2510 所有 ERASE 入口会清空 W25X10 的整个 128 KiB 主存储区。** 临时程序只接受 EF 30 11，整片读回验空后将 2260 字节历法字库写入 0x8000 并逐字节校验。失败时停在临时程序，排查后重新执行脚本。自动版空槽使用内置五行画面。普通保留画布升级仍使用 tools/install.ps1。
+- 本流程保留独立 NTAG EEPROM，包括旧 NDEF、校时记录和标签配置。翻新脚本不提供整机隐私清除保证。
+- EFR32 需要 Python 和 pyOCD。原厂锁定时通过 DCI 执行设备擦除，锁定时无法先读取具体型号，请确认接的是 RFRTx023L。需要冷启动时按提示拔插同一探针 USB，不换板。已解锁时校验 DEVINFO 后清空 256 KiB 主 Flash。两种情况都会清除片内画布。需要保留画布的升级请走下文普通烧录流程。
+- 不单独写入 NTAG 配置，首次使用若手机提示只读，参照下文 NFC 初始化步骤。
+
+
 本文档覆盖 **SES-imagotag Vusion 2.2（`GU440`）** 两套已实测硬件方案的接线、解锁、初始化与烧录步骤：
 
 - **`CC2510F32`（板号 `RFRTx023B` / `EDG3-0220-A`）**：通过 **ESP32-S3 CherryDAP（CC-Debug）** 烧录，正面焊盘。
@@ -17,7 +44,7 @@
 
 | 主控 | 屏幕 `FS091 / FS093` | 屏幕 `JS0E1 / JS0C2 / JS072` |
 | :--- | :--- | :--- |
-| **CC2510F32** | [`../releases/cc2510/canvas.bin`](../releases/cc2510/canvas.bin)（✅ 已实测） | [`../releases/cc2510/canvas-js.bin`](../releases/cc2510/canvas-js.bin)（🧪 已编译，待上板） |
+| **CC2510F32** | [`../releases/cc2510/canvas.bin`](../releases/cc2510/canvas.bin)（✅ 已实测） | [auto.bin](../releases/cc2510/auto.bin)（JS0C1、JS0E1 已实测） |
 | **EFR32FG22** | [`../releases/efr32fg22/fs.bin`](../releases/efr32fg22/fs.bin)（🧪 已编译，待上板） | [`../releases/efr32fg22/clean.bin`](../releases/efr32fg22/clean.bin)（✅ 已实测 `JS0E1` / `JS072`；`JS0C2` 未实测） |
 
 两套主控均为完整画布版，共用同一个网页编辑器 [`../web/GU440.html`](../web/GU440.html)。校验和分别见 [`../releases/cc2510/SHA256SUMS.txt`](../releases/cc2510/SHA256SUMS.txt) 与 [`../releases/efr32fg22/SHA256SUMS.txt`](../releases/efr32fg22/SHA256SUMS.txt)。

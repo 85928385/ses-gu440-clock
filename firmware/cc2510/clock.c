@@ -75,9 +75,15 @@ static void set_time(uint8_t h,uint8_t m,uint8_t s) {
 }
 static void nap(void) {
     edge();
+#if defined(JS0C1_FULL) || defined(JS0C1_WAVE) || defined(PANEL_AUTO)
+    // JS0C1 diagnostic profile: idle only, including between updates.
+    SLEEP&=~3;
+    PCON|=1;
+#else
     SLEEP=(SLEEP&~3)|1;
     NOP(); NOP(); NOP();
     if(SLEEP&3) PCON|=1;
+#endif
     oscillator();
 }
 static void apply_rate(void) {
@@ -100,6 +106,9 @@ static void calibrate(uint32_t stamp) {
 #include "ntag.h"
 #ifdef JS_FAST
 #include "../efr32fg22/pdi.h"
+#ifdef PANEL_AUTO
+#include "detect.h"
+#endif
 #include "../efr32fg22/js_fast.h"
 #define fast_refresh js_refresh
 #else
@@ -163,6 +172,10 @@ void main(void) {
     if(!valid) EA=1;
 #else
     poll_tag(1);
+#ifdef PANEL_AUTO
+    detect_panel();
+    fast_disabled=!panel_kind;
+#endif
 #endif
 #ifdef FLASH_SCAN
     {

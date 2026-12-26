@@ -17,9 +17,11 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 <header><strong>纸上时钟</strong><span>GU440　212 × 104</span></header>
 <h1>我的钟面</h1>
 <figure><canvas id="face" width="212" height="104"></canvas></figure>
-<section><small>拖动预览中的时间可换位置</small><span id="progress"></span></section>
+<section><small>自由画布可拖动时间</small><span id="progress"></span></section>
 <fieldset id="controls">
-<section><label>布局 <select id="preset"><option>经典 · 时间居左</option><option>留白 · 时间居右</option><option>自由画布 · 底图</option><option>细线 · 轻笔画</option><option>原版 · 无温度</option><option>右侧细体 · 全黑 12 小时</option><option>整月日历</option><option>日历 + 时间</option></select></label><label><input id="hrs" type="checkbox" checked>红色小时</label></section>
+<section><label>布局 <select id="preset"><option>经典 · 时间居左</option><option>留白 · 时间居右</option><option>自由画布 · 底图</option><option>细线 · 轻笔画</option><option>原版 · 无温度</option><option>右侧细体 · 全黑 12 小时</option><option>整月日历</option><option>日历 + 时间</option><option>星历 · 月相与四柱</option><option>岁时 · 节气与年进度</option><option>月历 + 月相</option><option>月历 + 节气</option><option>瑞士海报 · 日程</option><option>瑞士海报 · 专注</option><option>票根 · 旅行</option><option>留白 · 一句话</option></select></label><label><input id="hrs" type="checkbox" checked>红色小时</label></section>
+<section id="styleRow"><label>数字<select id="weight"><option>粗体</option><option>细体</option></select></label><label><input type="checkbox" id="half">12 小时制</label></section>
+<label id="cacheRow" style="display:none"><input id="preloaded" type="checkbox">使用预装历法（仅新版 CC2510 擦写脚本，1 包）</label>
 <div id="lines"></div>
 <small id="note">右上角由价签读取芯片温度，随全刷更新。预览用虚线占位。</small>
 <section><button id="save">保存本机草稿</button><button id="load">载入草稿</button></section>
@@ -40,6 +42,8 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 <small>只靠近已刷画布版的价签。写入会覆盖 NFC 上的内容。每包碰一次，中间移开约 4 秒。最后一包写完即可移开。只校时会调用 Flash 中的钟面。</small>
 </main>
 <script src="lunar.js"></script>
+<script src="sky.js"></script>
+<script src="almanac.js"></script>
 <script src="pixels.js"></script>
 <script src="codec.js"></script>
 <script>
@@ -57,13 +61,14 @@ const originalLines=['你好','今天也','加油！','我的小钟  ·  GU440',
 const originalBitmap=/*BITMAP*/[0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,40,2,124,0,0,0,0,0,47,226,4,0,0,0,0,0,72,47,8,0,0,0,0,0,81,37,16,0,0,0,0,0,193,5,16,0,0,0,0,0,69,69,254,0,0,0,0,0,69,73,16,0,0,0,0,0,73,37,16,0,0,0,0,0,81,34,16,0,0,0,0,0,65,5,16,0,0,0,0,0,67,8,112,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,4,7,252,4,0,0,0,0,10,0,64,36,0,0,0,0,49,128,64,36,192,0,0,0,192,96,64,39,64,0,0,0,4,15,254,60,64,0,0,0,2,0,64,228,64,0,0,0,127,192,160,36,192,0,0,0,0,128,160,36,0,0,0,0,1,1,16,32,32,0,0,0,2,2,8,32,32,0,0,0,4,12,6,31,224,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,32,8,16,0,0,0,0,0,33,228,16,32,0,0,0,0,253,33,254,112,0,0,0,0,37,41,18,112,0,0,0,0,37,37,18,112,0,0,0,0,37,33,18,32,0,0,0,0,37,33,254,32,0,0,0,0,37,37,18,32,0,0,0,0,69,37,18,0,0,0,0,0,69,41,18,32,0,0,0,0,153,233,254,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,6,128,16,128,1,0,16,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,120,144,16,128,1,0,16,32,0,0,0,0,0,56,130,4,4,56,0,0,0,0,0,0,0,8,136,32,254,1,0,60,32,0,0,0,0,0,68,130,12,12,68,0,0,0,0,0,0,0,8,136,124,130,1,0,33,254,0,0,0,0,0,130,130,12,12,130,0,0,0,0,0,0,0,8,128,69,2,17,16,65,34,0,0,0,0,0,130,130,20,20,130,0,0,0,0,0,0,0,255,252,69,2,17,16,189,34,0,0,0,0,0,128,130,20,20,130,0,0,0,0,0,0,0,8,128,68,66,17,16,17,34,0,0,0,0,0,128,130,36,36,130,0,0,0,0,0,0,0,8,128,124,66,33,8,17,34,0,0,0,0,0,158,130,36,36,130,0,0,0,0,0,0,0,14,136,68,34,33,8,253,254,0,0,24,0,0,130,130,68,68,130,0,0,0,0,0,0,0,24,80,68,34,65,4,17,34,0,0,24,0,0,130,130,68,68,130,0,0,0,0,0,0,0,232,80,68,2,65,2,16,32,0,0,0,0,0,130,130,132,132,130,0,0,0,0,0,0,0,8,32,68,2,129,0,16,32,0,0,0,0,0,130,130,254,254,130,0,0,0,0,0,0,0,8,98,124,2,1,0,28,32,0,0,0,0,0,68,68,4,4,68,0,0,0,0,0,0,0,8,146,64,4,1,0,48,32,0,0,0,0,0,56,56,4,4,56,0,0,0,0,0,0,0,115,14,64,56,30,0,0,32,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,8,0,0,1,8,32,64,0,8,6,0,0,128,2,0,0,0,0,0,0,130,254,56,0,248,136,0,0,248,136,32,64,0,8,120,0,248,128,2,0,0,0,0,0,0,130,128,68,0,32,136,0,0,32,136,39,252,120,8,8,124,8,128,255,252,0,0,0,0,0,194,128,130,0,32,16,0,0,32,16,32,0,72,8,8,68,8,254,128,4,0,0,0,0,0,194,128,130,0,35,254,0,0,35,254,249,16,75,254,8,68,8,136,128,4,0,0,0,0,0,162,128,128,0,120,144,0,0,120,144,33,8,72,8,255,68,9,8,159,228,0,0,0,0,0,162,128,128,0,74,146,0,0,74,146,114,4,121,8,24,68,249,8,0,64,0,0,0,0,0,146,252,128,0,202,146,255,254,202,146,109,16,72,136,44,68,130,136,1,128,0,0,0,0,0,146,128,128,0,202,148,0,0,202,148,169,16,72,136,42,68,130,144,1,0,0,0,0,0,0,138,128,130,0,73,148,0,0,73,148,160,160,72,72,73,68,128,80,255,252,0,0,0,0,0,138,128,130,0,73,152,0,0,73,152,160,160,72,8,136,68,128,32,1,0,0,0,0,0,0,134,128,130,0,120,144,0,0,120,144,32,64,120,8,136,124,140,32,1,0,0,0,0,0,0,134,128,68,0,64,144,0,0,64,144,32,160,64,8,8,68,176,80,1,0,0,0,0,0,0,130,128,56,0,71,254,0,0,71,254,35,24,64,8,8,68,192,136,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,44,6,0,112,8,0,3,6,14,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
 function defaults(){
  const p=$('preset').selectedIndex;
- $('cx').value=[7,87,46,7,7,87,7,7][p];$('cy').value=p===2?32:16;
- $('date').value=p===2?255:0;$('line').checked=p!==2&&p!==5;$('hrs').checked=p!==5;
- fields.forEach(([f,s],i)=>{f.placeholder='第 '+(i+1)+' 行';f.value=p===2?'':originalLines[i];s.selectedIndex=0});
+ $('weight').selectedIndex=+[3,5,13,15].includes(p);$('half').checked=p===5;
+ $('cx').value=[7,87,46,7,7,87,7,7,7,7,7,7,7,86,7,46][p];$('cy').value=p===2?32:p>=12?24:16;
+ $('date').value=p===2?255:0;$('line').checked=p!==2&&p!==5;$('hrs').checked=p!==5&&p!==13;
+ fields.forEach(([f,s],i)=>{f.placeholder='第 '+(i+1)+' 行';f.value=p>=12?posterLines[p-12][i]:p===2?'':originalLines[i];s.selectedIndex=0});
 }
 function digit(x,y,d){
  const bits=[63,6,91,79,102,109,125,7,127,111][d];
- const thin=[3,5].includes($('preset').selectedIndex);
+ const thin=$('weight').selectedIndex===1;
  const shape=thin?[[2,0,20,2],[22,2,2,17],[22,21,2,17],[2,38,20,2],[0,21,2,17],[0,2,2,17],[2,19,20,2]]:[[4,0,16,4],[20,4,4,14],[20,22,4,14],[4,36,16,4],[0,22,4,14],[0,4,4,14],[4,18,16,4]];shape.forEach(([a,b,w,h],i)=>{if(bits&(1<<i))c.fillRect(x+a,y+b,w,h)})
 }
 function calendar(day,y){
@@ -203,6 +208,7 @@ function drawArt(ctx){
 }
 function paint(ctx){
  const preset=$('preset').selectedIndex,right=preset===1||preset===5;
+ if(preset>=12){poster(ctx,preset);return}
  if(preset>=6)return;
  if(art)drawArt(ctx);
  if($('line').checked){ctx.fillStyle=ink[1];ctx.fillRect(6,64,200,preset===3?1:2)}
@@ -217,28 +223,11 @@ function paint(ctx){
   }else pixelText(ctx,f.value,i<3?(right?43:169):106,i<3?24+i*15:76+(i-3)*18,w,i<3?12:16);
  })
 }
-function monthGrid(now,wide){
+function monthGrid(now,wide,extra=false){
  const year=now.getFullYear(),month=now.getMonth(),first=new Date(year,month,1).getDay();
- const rows=[7,5,5,5,7,2,6,2,2,7,7,1,7,4,7,7,1,7,1,7,5,5,7,1,1,7,4,7,1,7,7,4,7,5,7,7,1,1,1,1,7,5,7,5,7,7,5,7,1,7];
- function tiny(n,x,y){for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(rows[n*5+j]&(4>>i))c.fillRect(x+i*2,y+j*2,2,2)}
  const dd=now.getDate();
- function small(id,x,y,inv=false){
-  const off=glyphIndex(sideChars.codePointAt(id))*24;
-  for(let j=0;j<12;j++){
-   const mask=pixels12.charCodeAt(off+2*j)*256+pixels12.charCodeAt(off+2*j+1);
-   for(let k=0;k<12;k++)if(!!(mask&(32768>>k))!==inv)c.fillRect(x+k,y+j,1,1)
-  }
- }
- function label(text,x,y){
-  for(const ch of text){
-   if(ch===' '){x+=4;continue}
-   let id='0123456789年月日星期一二三四五六'.indexOf(ch),w=id<10?9:14;
-   for(let j=0;j<15;j++)for(let k=0;k<w;k++)if(font[id*15+j]&(8192>>k))c.fillRect(x+k,y+j,1,1);
-   x+=w
-  }
- }
  c.fillStyle=ink[0];
- if(wide){
+ if(extra){c.fillRect(148,0,1,104);c.fillStyle=ink[1];if(month>=9)tiny(1,149,3);tiny((month+1)%10,156,3);small(15,163,2)}else if(wide){
   c.fillRect(148,0,1,104);for(const y of [16,47,81])c.fillRect(154,y,55,1);
   const days=Date.UTC(year,month,dd)/86400000;
   let d=days-lunarBase,cycle=15;
@@ -264,25 +253,22 @@ function monthGrid(now,wide){
  }
  for(let k=0;k<new Date(year,month+1,0).getDate();k++){
   const col=(first+k)%7,base=origin+21*col,x=base+(k<9?7:3),y=(wide?17:31)+Math.floor((first+k)/7)*(wide?14:12);
-  c.fillStyle=ink[+(dd!==k+1&&(col===0||col===6))];
+  if(dd===k+1){c.fillStyle=ink[1];c.fillRect(base,y-1,20,12);c.fillStyle='white'}
+  else c.fillStyle=ink[+(col===0||col===6)];
   if(k>=9)tiny(Math.floor((k+1)/10),x,y);
   tiny((k+1)%10,x+(k<9?0:8),y);
-  if(dd===k+1){
-   c.fillStyle=ink[1];
-   const edge=[5,2,1,0,0,0,0];
-   edge.forEach((l,i)=>{
-    const w=i?Math.max(1,edge[i-1]-l):5;
-    for(const u of [base+l,base+20-l-w])for(const v of [y-2+i,y+11-i])c.fillRect(u,v,w,1)
-   })
-  }
  }
 }
 function draw(){
- const preset=$('preset').selectedIndex,month=preset>=6;
- const flags=[0,0,0,2,32,6,8,16][preset];
- $('lines').hidden=$('options').hidden=month;
+ const preset=$('preset').selectedIndex,month=preset>=6&&preset<12;
+ const flags=month?[8,16,88,120,72,104][preset-6]:(preset===4?32:0)|($('weight').selectedIndex*2)|($('half').checked?4:0);
+ $('cacheRow').style.display=preset>=8&&preset<=11?'flex':'none';
+ $('styleRow').style.display=month?'none':'flex';
+ $('lines').hidden=month;$('options').hidden=month||preset>=12;
  $('hrs').parentNode.style.display=month?'none':'flex';
- $('note').textContent=(month?'周日开头，红圈标出今天。':'')+(preset===4?'原版隐藏温度。':'右上角为价签芯片温度，全刷时更新。预览显示占位符。');
+ $('note').textContent=(month?'今天红底白字。':'')+(preset===4?'原版隐藏温度。':'右上角为价签芯片温度，全刷时更新。预览显示占位符。');
+ if(preset>=8&&preset<=11)$('note').textContent='离线历法 · 需新版固件。按北京时间日期换节，月相为估算，节日当天自动显示。';
+ if(preset>=12)$('note').textContent='海报文字可编辑，时间与日期自动更新。';
  queue=[];const x=+$('cx').value,y=+$('cy').value,dy=+$('date').value,h=$('hrs').checked;
  c.fillStyle='white';c.fillRect(0,0,212,104);paint(c);
  const ty=y===16&&(dy===255||dy<y||dy>=y+43)?y+3:y;
@@ -295,13 +281,19 @@ function draw(){
   p.set([[255,255,255],[20,20,20],[189,32,29]][color],4*i)
  }
  c.putImageData(img,0,0);
- const now=new Date(),hh=preset===5?(now.getHours()%12||12):now.getHours(),mm=now.getMinutes();
+ const now=new Date(),hh=flags&4?(now.getHours()%12||12):now.getHours(),mm=now.getMinutes();
  if(dy!==255&&!month)calendar(now,dy);
  if(showTemp){
   c.fillStyle=ink[0];
   [21,21,22,23].forEach((id,n)=>{for(let j=0;j<15;j++)for(let k=0;k<9;k++)if(font[15*id+j]&(8192>>k))c.fillRect(175+9*n+k,j,1,1)})
  }
- if(month){
+ if(preset>=8&&preset<=11){
+  almanac(now,preset);
+  if(preset<10){
+   c.fillStyle=ink[1];digit(7,19,Math.floor(hh/10));digit(35,19,hh%10);
+   c.fillStyle=ink[0];c.fillRect(65,29,4,4);c.fillRect(65,45,4,4);digit(74,19,Math.floor(mm/10));digit(102,19,mm%10)
+  }
+ }else if(month){
   monthGrid(now,preset===6);
   if(preset===7){
    c.fillStyle=ink[1];digit(5,17,Math.floor(hh/10));digit(33,17,hh%10);
@@ -312,7 +304,7 @@ function draw(){
  c.fillStyle=ink[0];c.fillRect(x+58,ty+10,4,4);c.fillRect(x+58,ty+26,4,4);digit(x+67,ty,Math.floor(mm/10));digit(x+95,ty,mm%10);
  }
  try{
-  queue=parts(b,r,x,y,dy,month||h,flags);$('progress').textContent=queue.length+' 包 · NFC';
+  queue=parts(b,r,x,y,dy,month||h,flags,$('preloaded').checked);$('progress').textContent=queue.length+' 包 · NFC';
   if(!mode)$('write').disabled=false;
  }catch(e){$('progress').textContent=e.message;$('write').disabled=true}
 }
@@ -341,7 +333,7 @@ function draft(){
   }
   data=tmp.toDataURL();
  }
- return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,panX:$('panX').value,panY:$('panY').value,zoom:$('zoom').value,bright:$('bright').value,redAmt:$('redAmt').value,data})
+ return JSON.stringify({preset:$('preset').selectedIndex,weight:$('weight').selectedIndex,half:$('half').checked,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,panX:$('panX').value,panY:$('panY').value,zoom:$('zoom').value,bright:$('bright').value,redAmt:$('redAmt').value,data})
 }
 $('save').onclick=()=>{
  try{const s=draft();if(window.GuTag)GuTag.save(s);else localStorage.setItem('gu440-draft',s);statusEl.textContent='草稿已留在这台设备上。'}
@@ -352,7 +344,7 @@ $('load').onclick=async()=>{
   const d=JSON.parse(window.GuTag?GuTag.load():localStorage.getItem('gu440-draft'));
   if(!d)throw Error();
   if(d.data){const img=new Image();img.src=d.data;await img.decode();art=img}else art=null;
-  $('preset').selectedIndex=d.preset;defaults();fields.forEach(([f,s],i)=>{f.value=d.txt[i][0];s.selectedIndex=d.txt[i][1]});
+  $('preset').selectedIndex=d.preset;defaults();$('weight').selectedIndex=d.weight??$('weight').selectedIndex;$('half').checked=d.half??$('half').checked;fields.forEach(([f,s],i)=>{f.value=d.txt[i][0];s.selectedIndex=d.txt[i][1]});
   $('cx').value=d.x;$('cy').value=d.y;$('date').value=Number(d.date)===2?0:d.date;$('hrs').checked=d.hrs;$('line').checked=d.line;
   $('fit').value=d.fit||'cover';$('dither').value=d.dither||'anime';
   $('panX').value=d.panX??50;$('panY').value=d.panY??50;$('zoom').value=d.zoom??100;$('bright').value=d.bright??0;$('redAmt').value=d.redAmt??45;

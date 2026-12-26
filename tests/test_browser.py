@@ -23,10 +23,10 @@ cmd = [
     (d / "ui.html").as_uri(),
 ]
 r = subprocess.run(cmd, capture_output=True, timeout=20)
-assert b'data-result="PASS-' in r.stdout, r.stderr[-300:]
+assert b'data-result="PASS-' in r.stdout, (re.findall(b'data-result="(.*?)"',r.stdout),r.stderr[-300:])
 
 cases = json.loads(base64.b64decode(re.search(b'data-output="(.*?)"', r.stdout)[1]))
-sheet = Image.new("RGB", (940, 1110), "#f3f1ea")
+sheet = Image.new("RGB", (940, 2206), "#f3f1ea")
 pen = ImageDraw.Draw(sheet)
 font_path = os.environ.get("LABEL_FONT", "C:/Windows/Fonts/msyh.ttc")
 font = ImageFont.truetype(font_path, 20) if pathlib.Path(font_path).exists() else ImageFont.load_default()
@@ -35,11 +35,13 @@ for i, o in enumerate(cases):
     pen.text((x, y), o["name"], font=font, fill="#173b2e")
     img = Image.open(io.BytesIO(base64.b64decode(o["png"].split(",")[1])))
     sheet.paste(img.resize((424, 208), Image.Resampling.NEAREST), (x, y + 37))
+    if "cache" in o: (d / f"cache{i}").write_bytes(base64.b64decode(o["cache"]))
     (d / f"web{i}").write_bytes(b"".join(base64.b64decode(p) for p in o["packets"]))
 sheet.save(img_dir / "templates.png")
+sheet.crop((0,1096,940,2206)).save(img_dir / "sky.png")
 sheet.crop((28, 873, 452, 1081)).resize((848, 416), Image.Resampling.NEAREST).save(img_dir / "calendar-preview.png")
 
-assert len(cases) == 8
+assert len(cases) == 16
 subprocess.run(
     [
         "wsl", "--", "sh", "-c",
@@ -48,7 +50,7 @@ subprocess.run(
     cwd=root,
     check=True,
 )
-for i in range(8):
+for i in range(16):
     data = (d / f"pix{i}").read_bytes()
     assert len(data) == 212 * 104
     for j, v in enumerate(data):
@@ -57,7 +59,7 @@ for i in range(8):
         if x >= 166 and y < 15:
             continue
         assert v == (2 if r_px > g_px + 40 else int(g_px < 128)), (i, x, y)
-print("8 presets match the firmware outside the temperature area")
+print("16 presets match the firmware outside the temperature area")
 
 factory = bytes(map(int, re.findall(r"\d+", (root / "firmware" / "cc2510" / "factory.h").read_text().split("={")[1])))
 assert (d / "web0").read_bytes() == factory

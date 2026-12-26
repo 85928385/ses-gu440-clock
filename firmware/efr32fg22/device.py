@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 from probe import connect,check
 
-def program(t,image):
+def program(t,image,erase_main=False):
     if not 320<=len(image)<=0x3c000 or struct.unpack_from('<I',image)[0]!=0x20007000:
         raise ValueError("Unexpected clock image")
     t.halt()
@@ -22,6 +22,17 @@ def program(t,image):
     t.write32(0x4003003c,0x1b71)
     t.write32(0x4003000c,1)
     try:
+        if erase_main:
+            print("Erasing 256 KiB main flash including both canvas slots",flush=True)
+            blank=b"\xff"*page
+            for a in range(0,0x40000,page):
+                if bytes(t.read_memory_block8(a,page))!=blank:
+                    t.write32(0x40030014,a)
+                    t.write32(0x40030010,2)
+                    wait(33);wait(33)
+                    if bytes(t.read_memory_block8(a,page))!=blank:
+                        raise RuntimeError(f"Erase verify failed at {a:#x}")
+            print("All 32 pages blank",flush=True)
         for a in reversed(range(0,len(image),page)):
             data=image[a:a+page].ljust(page,b'\xff')
             old=bytes(t.read_memory_block8(a,page))
@@ -64,11 +75,13 @@ def sync(t):
 def status(t):
     b=bytes(t.read_memory_block8(0x20007000,32))
     print(t.get_state(),b.hex(' '))
+    if b[25] in (56,80):
+        print(f"OTP profile JS{b[25]}, read mismatch={b[24]}")
     print(f"state={b[1]} {b[3]:02}:{b[4]:02}:{b[5]:02} NTAG={b[7]:02x} slot={b[12]:02x} busy={b[13]} timeout={b[15]} refresh={b[14]} partial={b[18]} ms={256*b[16]+b[17]} temp={int.from_bytes(b[27:28],signed=True)} syncs={b[21]}")
 if __name__=='__main__':
     args=argparse.ArgumentParser()
     args.add_argument("cmd",choices=["flash","status","sync"])
-    args.add_argument("--image",choices=["clock","quick","clean","fs"],default="clock")
+    args.add_argument("--image",choices=["clock","quick","clean","fs","auto"],default="clock")
     args.add_argument("--file",help="Explicit firmware .bin path (overrides --image)")
     opts=args.parse_args()
     cmd=opts.cmd

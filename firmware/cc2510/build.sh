@@ -5,8 +5,13 @@ ROOT="$(cd "$FW_DIR/../.." && pwd)"
 BUILD="$ROOT/build"
 mkdir -p "$BUILD"
 cd "$FW_DIR"
+src=clock.c
 name=clock
 flags=""
+if [ "${1:-}" = refurbish ]; then
+    name=refurbish
+    src=refurbish.c
+fi
 if [ "${1:-}" = fast ]; then
     name=fast
     flags="-DFAST_CLOCK"
@@ -22,6 +27,22 @@ fi
 if [ "${1:-}" = canvas-js ]; then
     name=canvas-js
     flags="-DFAST_CLOCK -I. -DJS_FAST -DJS_CLEAN -DCANVAS"
+fi
+if [ "${1:-}" = canvas-js0c1-full ]; then
+    name=canvas-js0c1-full
+    flags="-DFAST_CLOCK -I. -DJS_FAST -DJS_CLEAN -DCANVAS -DJS0C1_FULL"
+fi
+if [ "${1:-}" = canvas-js0c1 ]; then
+    name=canvas-js0c1
+    flags="-DFAST_CLOCK -I. -DJS_FAST -DJS0C1_WAVE -DJS_CLEAN -DCANVAS"
+fi
+if [ "${1:-}" = canvas-js0c1-quick ]; then
+    name=canvas-js0c1-quick
+    flags="-DFAST_CLOCK -I. -DJS_FAST -DJS0C1_WAVE -DCANVAS"
+fi
+if [ "${1:-}" = auto ]; then
+    name=auto
+    flags="-DFAST_CLOCK -I. -DJS_FAST -DJS_CLEAN -DPANEL_AUTO -DCANVAS"
 fi
 if [ "${1:-}" = scan ]; then
     name=scan
@@ -44,7 +65,7 @@ if [ "${1:-}" = test ]; then
     (cd "$ROOT" && node tests/test.js)
     flags="-DCLOCK_TEST"
 fi
-sdcc $flags -I"$ROOT" -mmcs51 --model-small --stack-auto --opt-code-size --code-size 0x7c00 --xram-loc 0xf004 --xram-size 0xe3c --iram-size 256 -o "$BUILD/$name.ihx" clock.c
+sdcc $flags -I"$ROOT" -mmcs51 --model-small --stack-auto --opt-code-size --code-size 0x7c00 --xram-loc 0xf004 --xram-size 0xe3c --iram-size 256 -o "$BUILD/$name.ihx" "$src"
 output="$BUILD/$name.bin"
 makebin -p -s 32768 "$BUILD/$name.ihx" "$output"
 tail -6 "$BUILD/$name.mem"

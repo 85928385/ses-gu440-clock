@@ -3,6 +3,30 @@ static void js_wave(unsigned r,unsigned reverse){
     unsigned level=r==0x22?128:r==0x23?64:0;
     if(reverse && level)level^=192;
     cmd(r);CS=0;
+#if defined(JS0C1_WAVE) || defined(PANEL_AUTO)
+#ifdef PANEL_AUTO
+    if(panel_kind==PANEL_JS80){
+#endif
+    // SE2213JS0C1 OTP: 80-byte stride, 8-byte groups (repeat, levels, 6 durations).
+#ifdef JS_CLEAN
+    unsigned other=level?level^192:0;
+    for(unsigned t=2;t<=4;t+=2){
+        shift(1);shift(other|(level>>2)|(other>>4)|(level>>6));
+        shift(t);shift(t);shift(t);shift(t);shift(1);shift(1);
+    }
+    shift(1);shift(level);shift(50);
+    unsigned start=24;
+#else
+    shift(1);shift(level);shift(32);
+    unsigned start=8;
+#endif
+    for(unsigned j=0;j<5;j++)shift(1);
+    for(unsigned j=start;j<80;j++)shift(0);
+#ifdef PANEL_AUTO
+    }else{
+#endif
+#endif
+#ifndef JS0C1_WAVE
 #ifdef JS_CLEAN
     unsigned opposite=level?level^192:0;
     for(unsigned d=2;d<=4;d+=2){
@@ -22,6 +46,10 @@ static void js_wave(unsigned r,unsigned reverse){
     unsigned start=7;
 #endif
     for(unsigned i=start;i<56;i++)shift(i%7==0?1:0);
+#endif
+#ifdef PANEL_AUTO
+    }
+#endif
     CS=1;
 }
 static void js_plane(unsigned bank,unsigned minute){

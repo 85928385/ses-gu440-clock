@@ -105,6 +105,7 @@ static void calendar(uint16_t days) {
 }
 #ifdef CANVAS
 #include "features.h"
+#include "sky.h"
 static uint8_t canvas_error;
 static void background(uint8_t color) {
     uint8_t x,y;
@@ -113,9 +114,15 @@ static void background(uint8_t color) {
         clear_plane();
         if(!color) {
             // Calendar headers are drawn by month_grid.
-            thermometer();
+            if((active[13]&64) && month_mode()==8 && temperature<=-10 && temperature!=-128){
+                left=175;glyph(21);number(-temperature);glyph(22);
+            }else thermometer();
         }
-        month_grid(color);
+        if(active[13]&64){
+            TAG=1;delay(4);
+            if(nor_open())almanac(color);else canvas_error=1;
+            nor_sleep();TAG=0;
+        }else month_grid(color);
         return;
     }
     if(!canvas_plane(color)) { clear_plane(); canvas_error=1; return; }
@@ -137,7 +144,7 @@ static void background(uint8_t color) {
 static void render(uint8_t h,uint8_t m) {
     display_hour=h;
 #ifdef CANVAS
-    canvas_error=0;
+    sky_hour=h;canvas_error=0;
     sample_temperature();
     glyph_y=0;
     if(custom && (active[13]&4)) { h=h%12; if(!h) h=12; display_hour=h; }
@@ -147,7 +154,7 @@ static void render(uint8_t h,uint8_t m) {
         moving=1;
         if(!(active[13]&1)) { digit(7,h/10); digit(35,h%10); }
         digit(74,m/10); digit(102,m%10);
-        if(!month_mode()) { bar(65,29,4,4); bar(65,45,4,4); }
+        if(!month_mode() || month_mode()==24) { bar(65,29,4,4); bar(65,45,4,4); }
         moving=0;
         return;
     }

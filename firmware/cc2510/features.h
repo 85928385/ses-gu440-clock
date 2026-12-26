@@ -46,12 +46,25 @@ static void small_digit(uint8_t n,uint8_t x,uint8_t y) {
         if(tiny[n*5+i]&(4>>j)) bar(x+2*j,y+2*i,2,2);
 }
 #include "lunar.h"
+static void sky_seek(uint16_t off){
+#ifndef RFRTX023L
+    if(word(active+6)==2){nor_begin(SKY_CACHE+off);return;}
+#endif
+    nor_begin(slot+DATA_START+off);
+}
+static uint8_t festival;
+static uint16_t moon_index;
+static uint8_t moon_day;
 static void side_char(uint8_t id,uint8_t x,uint8_t y,uint8_t invert) {
     uint8_t i,j;
+    if(id>=57)sky_seek(FONT_OFF+24u*(id-57));
     for(j=0;j<12;j++) {
-        uint16_t bits=side_font[12u*id+j];
+        uint16_t bits;
+        if(id<57)bits=side_font[12u*id+j];
+        else {bits=(uint16_t)nor_get()<<8;bits|=nor_get();}
         for(i=0;i<12;i++) if((!!(bits&(32768u>>i)))!=invert) dot(x+i,y+j);
     }
+    if(id>=57)nor_end();
 }
 static void pair_digits(uint8_t v,uint8_t x,uint8_t y) {
     small_digit(v/10,x,y); small_digit(v%10,x+8,y);
@@ -78,23 +91,21 @@ static uint8_t lunar_cycle(uint16_t days,uint8_t draw) {
     }
     if(!draw || index==sizeof(lunations)) return cycle;
     m=v&15; d=days+1;
-    if(v&16) side_char(14,150,65,0);
-    side_char(m==1?11:m==11?12:m==12?13:m,162,65,0);
-    side_char(15,174,65,0);
-    side_char(d<=10?16:d==20?2:d==30?3:d<20?10:17,186,65,0);
-    side_char(d%10?d%10:10,198,65,0);
-    return cycle;
-}
-// 20 by 14 pixel ellipse. Keep one clear pixel around the numeral.
-static void ring(uint8_t x,uint8_t y) {
-    uint8_t i;
-    static const __code uint8_t edge[]={5,2,1,0,0,0,0};
-    for(i=0;i<7;i++){
-        uint8_t l=edge[i],w=i?edge[i-1]-l:5;
-        if(!w) w=1;
-        bar(x+l,y+i,w,1); bar(x+20-l-w,y+i,w,1);
-        bar(x+l,y+13-i,w,1); bar(x+20-l-w,y+13-i,w,1);
+    moon_index=index;moon_day=d;
+    festival=255;
+    if(!(v&16)){
+        static const __code uint8_t md[]={1,1,1,15,5,5,7,7,8,15,9,9,12,8};
+        for(uint8_t j=0;j<14;j+=2)if(md[j]==m && md[j+1]==d)festival=j;
+        if(m==12 && d==29+(v>>5))festival=14;
     }
+    uint8_t x=draw==2?6:150,y=draw==2?66:65;
+    if(v&16) side_char(14,x,y,0);
+    else if(draw==2)x=0;
+    side_char(m==1?11:m==11?12:m==12?13:m,x+12,y,0);
+    side_char(15,x+24,y,0);
+    side_char(d<=10?16:d==20?2:d==30?3:d<20?10:17,x+36,y,0);
+    side_char(d%10?d%10:10,x+48,y,0);
+    return cycle;
 }
 static void month_grid(uint8_t color) {
     uint16_t date=today,d=date,n;
@@ -105,7 +116,9 @@ static void month_grid(uint8_t color) {
     while(d>=(n=365u+((year&3)==2))) { d-=n; ++year; }
     while(d>=(n=lengths[month-1]+(month==2 && (year&3)==2))) { d-=n; ++month; }
     first=(date-d+4u)%7;
-    if(wide){
+    if(wide && (active[13]&64)){
+        if(color){ if(month>=10)small_digit(1,149,3);small_digit(month%10,156,3);side_char(15,163,2,0); }
+    }else if(wide){
         if(!color){
             uint8_t cycle=lunar_cycle(date,1);
             bar(148,0,1,104);
@@ -118,7 +131,7 @@ static void month_grid(uint8_t color) {
             glyph_y=49; left=month>=10?165:170; number(month); glyph(11);
             side_char(18,158,87,0); pair_digits(iso_week(date),173,88); side_char(19,190,87,0);
         }
-    } else if(!color) {
+    } else if(!wide && !color) {
         glyph_y=0;left=6;number(20);glyph((year-30)/10);glyph((year-30)%10);glyph(10);
         number(month);glyph(11);
         left+=4;glyph(13);glyph(14);glyph((date+4)%7?14+(date+4)%7:12);
@@ -133,10 +146,14 @@ static void month_grid(uint8_t color) {
         uint8_t is_today=k==d;
         x=origin+col*21;
         y=(wide?17:31)+(first+k)/7*(wide?14:12);
-        if(is_today && color) ring(x,y-2);
-        if((!is_today && (!col || col==6))!=color) continue;
+        if((is_today || !col || col==6)!=color) continue;
         x+=k<9?7:3;
         if(k>=9) small_digit((k+1)/10,x,y);
         small_digit((k+1)%10,x+(k<9?0:8),y);
+        if(is_today){
+            x=origin+col*21;
+            for(uint8_t i=0;i<20;i++)for(uint8_t j=y-1;j<y+11;j++)
+                frame[13u*(x+i)+12-(j>>3)]^=1u<<(j&7);
+        }
     }
 }

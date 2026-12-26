@@ -10,7 +10,12 @@ static void check_day(uint16_t date) {
 }
 #endif
 static uint8_t can_fast(uint8_t h,uint8_t m) {
+#ifdef JS0C1_FULL
+    (void)h; (void)m;
+    return 0;
+#else
     return valid && !dirty && !fast_disabled && shown_hour==h && shown<m;
+#endif
 }
 #if !defined(JS_FAST) || defined(DEMO5)
 static void differential_lut(void) {
