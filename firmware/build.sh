@@ -7,7 +7,7 @@ if [ "$#" -eq 2 ]; then
     panel=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
     case "${panel#SE2213}" in
         FS|FS091|FS093) family=fs ;;
-        JS|JS0E1|JS0C2) family=js ;;
+        JS|JS0E1|JS0C2|JS072) family=js ;;
         *) family=unknown ;;
     esac
     case "$board:$family" in
@@ -17,5 +17,5 @@ if [ "$#" -eq 2 ]; then
         efr32fg22:fs) exec sh efr32fg22/build.sh fs ;;
     esac
 fi
-echo 'Use: sh firmware/build.sh <cc2510|efr32fg22> <FS091|FS093|JS0E1|JS0C2>' >&2
+echo 'Use: sh firmware/build.sh <cc2510|efr32fg22> <FS091|FS093|JS0E1|JS0C2|JS072>' >&2
 exit 2

@@ -3,7 +3,7 @@
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 [![MCU: CC2510F32](https://img.shields.io/badge/CC2510F32-Ready-brightgreen.svg)](#硬件支持)
 [![MCU: EFR32FG22](https://img.shields.io/badge/EFR32FG22-Ready-brightgreen.svg)](#硬件支持)
-[![Panels](https://img.shields.io/badge/Panels-FS091%2F093%20%7C%20JS0E1%2F0C2-red.svg)](#按主控和屏幕选固件)
+[![Panels](https://img.shields.io/badge/Panels-FS091%2F093%20%7C%20JS0E1%2F0C2%2F072-red.svg)](#按主控和屏幕选固件)
 [![Display](https://img.shields.io/badge/Display-2.2%22%20212%C3%97104%20BWR-red.svg)](#硬件支持)
 [![Web NFC](https://img.shields.io/badge/Config-Web%20NFC-orange.svg)](web/GU440.html)
 
@@ -56,7 +56,7 @@
 | 型号 | 主控 | 屏幕 | 存储 / NFC | 调试接口 | 当前状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023B` / `EDG3-0220-A`） | TI **CC2510F32**（8104） | 212×104 黑白红（`SE2213FS` / `SE2213JS`） | W25X10 双槽 / 1K NTAG（`0x55`） | 正面 CC-Debug（ESP32-S3 CherryDAP） | **已支持**（画布版 + 经典版） |
-| SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023L` / `EDG3-0220-B`） | Silicon Labs **EFR32FG22**（C121GG QFN40，256 KiB Flash / 32 KiB RAM） | 212×104 黑白红（`SE2213JS0E1` / `JS0C2` / `FS`） | 片内双槽（`0x3C000/0x3E000`）/ `NT3H2111`（`0x55`） | 背面 SWD（DAPLink，免 `nRST` 解锁） | **已支持**（画布版 + JS 局刷 `1.546 s`） |
+| SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023L` / `EDG3-0220-B`） | Silicon Labs **EFR32FG22**（C121GG QFN40，256 KiB Flash / 32 KiB RAM） | 212×104 黑白红（`SE2213JS0E1` / `JS0C2` / `JS072` / `FS`） | 片内双槽（`0x3C000/0x3E000`）/ `NT3H2111`（`0x55`） | 背面 SWD（DAPLink，免 `nRST` 解锁） | **已支持**（画布版 + JS 局刷 `1.546 s`） |
 
 > 屏幕料号说明：`SE2213JS0E1` 为 OEM 定制料号，对应公开标准型号 **Pervasive Displays `E2213JS0C1 / 0C2`**（规格书 `1P227-00`，24-pin FPC、w.iTC、每帧 2,756 字节）；详细参数与 OTP 实测见 [docs/refresh-notes.zh-CN.md](docs/refresh-notes.zh-CN.md)。
 
@@ -93,7 +93,7 @@
 
 主控和屏幕独立选型。先看主控，再看屏幕背面 SE2213 后面的字母。不能从主控推断屏幕型号。
 
-| 主控 | FS091 / FS093 | JS0E1 / JS0C2 |
+| 主控 | FS091 / FS093 | JS0E1 / JS0C2 / JS072 |
 | --- | --- | --- |
 | CC2510 | [canvas.bin](releases/cc2510/canvas.bin) · 已实测 | [canvas-js.bin](releases/cc2510/canvas-js.bin) · 已编译，待上板 |
 | EFR32FG22 | [fs.bin](releases/efr32fg22/fs.bin) · 已编译，待上板 | [clean.bin](releases/efr32fg22/clean.bin) · 已实测 |
@@ -187,7 +187,7 @@ Android 配套应用构建需要 JDK 11、Android SDK Platform 32 与 Build Tool
 
 - [x] CC2510F32 离线时钟固件（经典版 / 画布版）
 - [x] EFR32FG22（`RFRTx023L`）完整画布版、片内双槽存储、`NT3H2111` 初始化与免 `nRST` DCI 解锁
-- [x] FS / JS 两个屏幕家族差分局刷（`FS091/093` `1.529 s`、`JS0E1/0C2` `1.546 s`）与午夜强制全刷
+- [x] FS / JS 两个屏幕家族差分局刷（`FS091/093` `1.529 s`、`JS0E1/0C2` `1.546 s`，`JS` 家族亦含 `JS072`）与午夜强制全刷
 - [x] 8 种预设表盘、自由画布、2000～2099 离线农历日历与片内温度
 - [x] 单文件 Web NFC 画布编辑器（两主控通用）与漂移补偿持久化
 - [x] 双平台硬件接线、DCI 解锁与刷入指南（[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)）
