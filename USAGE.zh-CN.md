@@ -16,7 +16,15 @@
 
 ## 2. 打开网页校时与表盘页
 
-将单文件 [web/GU440.html](web/GU440.html) 部署到任意支持 HTTPS 的静态网页服务后，用安卓 Chrome 打开。页面完全在本地浏览器运行，不依赖后端服务器，也不上传任何数据。
+启用 GitHub Pages（Source 选择 **GitHub Actions**）后，用 **Android Chrome** 直接打开：
+
+- **多页面导航入口**：`https://chx818.github.io/ses-gu440-clock/`（本地源文件：[web/index.html](web/index.html)）
+- **GU440 画布版（推荐）**：`https://chx818.github.io/ses-gu440-clock/GU440.html`（本地源文件：[web/GU440.html](web/GU440.html)）
+- **旧版便签入口**：`https://chx818.github.io/ses-gu440-clock/legacy/`（本地源文件：[web/legacy/index.html](web/legacy/index.html)）
+
+也可将 [web/GU440.html](web/GU440.html) 部署到任意支持 HTTPS 的静态网页服务。页面完全在本地浏览器运行，不依赖后端服务器，也不上传任何数据。
+
+> **iPhone / iOS 说明**：由于 iOS（含所有第三方浏览器）底层 WebKit 不支持 Web NFC，**无法通过 iPhone 网页碰卡写入**，请使用 Android Chrome；如需 iOS 端支持，需另行开发原生 Core NFC App（按 [协议文档](docs/protocol-and-architecture.zh-CN.md) 读写 NDEF）。
 
 编辑器提供 8 种预设布局，如下图所示：
 
