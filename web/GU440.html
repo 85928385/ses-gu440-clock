@@ -575,9 +575,9 @@ async function start(sync){
   busy=true;
   try{
    const replace=!!replaceOnce&&replaceOnce===e.serialNumber;
-   replaceOnce='';
+   if(serial&&e.serialNumber!==serial){replaceOnce='';throw Error('请使用同一张价签')}
+   if(replaceOnce&&e.serialNumber!==replaceOnce)replaceOnce='';
    $('replaceTag').hidden=true;
-   if(serial&&e.serialNumber!==serial)throw Error('请使用同一张价签');
    serial=e.serialNumber;
    const rec=e.message.records.find(r=>r.mediaType?.toLowerCase()===mime);
    const foreign=e.message.records.find(r=>r.recordType!=='empty'&&r.mediaType?.toLowerCase()!==mime);
@@ -641,12 +641,14 @@ async function start(sync){
     }
    }
    if(!writeOk){
+    if(replace)replaceOnce=serial;
     navigator.vibrate?.([30,40,30]);
     retrySame=true;showRecovery(true);
     const reason=/io error/i.test(String(lastErr?.message||''))?'接触中断或芯片正忙（需紧贴天线约 0.5 秒不动）':(lastErr?.message||'未知错误');
     statusEl.textContent='第 '+label+' 包写入失败：'+reason+'。请重新贴稳再试（会自动重写该包）。';
     return;
    }
+   replaceOnce='';
    navigator.vibrate?.(40);
    lastWritten=index;retrySame=false;missCount=0;
    if(index+1===jobs.length){finish(sync?'校时数据已写入，请移开手机。':'最后一包已写入，请移开手机，等价签完成全刷。');return}

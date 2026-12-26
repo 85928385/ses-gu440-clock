@@ -25,8 +25,12 @@ const test=`
  ensure(writes===1&&$('replaceTag').hidden,'missing UID');$('cancel').click();
  await start(false);await oldTag('a');$('replaceTag').click();$('cancel').click();
  await start(false);await oldTag('a');ensure(writes===1,'cancel clears overwrite');
- $('replaceTag').click();await oldTag('a');
- ensure(writes===2&&record.data.getUint8(5)===0,'replace and write first packet');
+ $('replaceTag').click();
+ const origWrite=reader.write.bind(reader);let failCount=1;
+ reader.write=async msg=>{if(failCount-->0)throw Error('Failed to write due to an IO error: null');return origWrite(msg)};
+ await oldTag('a');ensure(writes===1,'write failed while replacing');
+ await oldTag('a');
+ ensure(writes===2&&record.data.getUint8(5)===0,'retry keeps overwrite permission');
  if(mode)$('cancel').click();
  await start(true);await oldTag('a',[{recordType:'empty'}]);
  ensure(writes===3&&!mode,'blank tag');record=null;
