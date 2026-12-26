@@ -26,9 +26,11 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 <details id="options"><summary>调整位置和底图</summary>
 <section><label>左距<input type="number" id="cx" min="0" max="93" value="7"></label><label>顶距<input type="number" id="cy" min="0" max="64" step="8" value="24"></label><label>日期<select id="date"><option value="0">顶部</option><option value="87">底部</option><option value="255">隐藏</option></select></label></section>
 <section><label><input type="checkbox" id="line" checked>红色分隔线</label><button id="clear">移除底图</button></section>
-<section><label>缩放 <select id="fit"><option value="cover">裁切填满</option><option value="contain">完整适应</option></select></label><label>抖动 <select id="dither"><option value="fs">色彩抖动</option><option value="bayer">有序网点</option><option value="none">无抖动</option></select></label></section>
+<section><label>缩放 <select id="fit"><option value="cover">裁切填满</option><option value="contain">完整适应</option></select></label><label>模式 <select id="dither"><option value="anime">动漫网点</option><option value="fs">色彩抖动</option><option value="bayer">有序网点</option><option value="none">无抖动</option></select></label></section>
+<section><label style="flex:1">左右<input type="range" id="panX" min="0" max="100" value="50" style="flex:1"></label><label style="flex:1">上下<input type="range" id="panY" min="0" max="100" value="50" style="flex:1"></label></section>
+<section><label style="flex:1">放大<input type="range" id="zoom" min="100" max="300" value="100" style="flex:1"></label><label style="flex:1">亮度<input type="range" id="bright" min="-50" max="60" value="10" style="flex:1"></label></section>
 <input id="art" type="file" accept="image/png,image/jpeg,image/webp">
-<p>底图默认按比例居中裁切边缘并转黑白红抖动（纯灰不会误出红点）。日期和时间始终覆盖底图。留空文字即可只用底图。</p>
+<p>二次元图推荐「动漫网点」并把「上下」滑块拉靠左（对准脸部）、按需放大；已避开肤色/浅黄误出红点，只保留正红与粉红。日期和时间始终覆盖底图。</p>
 </details>
 </fieldset>
 <hr>
@@ -139,39 +141,79 @@ function drawArt(ctx){
  const tmp=document.createElement('canvas');tmp.width=tw;tmp.height=th;
  const t=tmp.getContext('2d',{willReadFrequently:true});
  t.fillStyle='#ffffff';t.fillRect(0,0,tw,th);
+ const px=+$('panX').value/100,py=+$('panY').value/100,zm=Math.max(1,+$('zoom').value/100);
  if($('fit').value==='contain'){
-  const k=Math.min(tw/sw,th/sh),dw=sw*k,dh=sh*k;
-  t.drawImage(art,(tw-dw)/2,(th-dh)/2,dw,dh);
+  const k=Math.min(tw/sw,th/sh)*zm,dw=sw*k,dh=sh*k;
+  t.drawImage(art,(tw-dw)*px,(th-dh)*py,dw,dh);
  }else{
   const sr=sw/sh,dr=tw/th;
-  let sx=0,sy=0,cw=sw,ch=sh;
-  if(sr>dr){cw=sh*dr;sx=(sw-cw)/2}else{ch=sw/dr;sy=(sh-ch)/2}
+  let cw=sr>dr?sh*dr:sw,ch=sr>dr?sh:sw/dr;
+  cw/=zm;ch/=zm;
+  const sx=(sw-cw)*px,sy=(sh-ch)*py;
   t.drawImage(art,sx,sy,cw,ch,0,0,tw,th);
  }
  const img=t.getImageData(0,0,tw,th),p=img.data;
- const mode=$('dither').value,pal=[[255,255,255],[20,20,20],[189,32,29]];
+ const mode=$('dither').value,br=+$('bright').value||0;
+ const pal=[[255,255,255],[20,20,20],[189,32,29]];
  const quant=[[255,255,255],[0,0,0],[215,28,26]];
- function pick(R,G,B){
+ const clamp=v=>v<0?0:v>255?255:v;
+ function isRed(R,G,B){
+  // Reject warm skin/peach/blonde/orange where G is noticeably higher than B.
+  const maxC=Math.max(R,G,B),minC=Math.min(R,G,B);
+  const sat=maxC>0?(maxC-minC)/maxC:0;
+  return R>G+42&&R>B+42&&R>80&&sat>0.34&&(R-G)>(G-B)*1.5;
+ }
+ function pick(R,G,B,allowRed){
   const lum=0.299*R+0.587*G+0.114*B;
-  if(mode==='none')return R>G+48&&R>B+40?2:R+2*G+B<650?1:0;
-  // Gate red by redness so neutral grays stay pure black/white without red speckles.
-  const d0=(R-255)**2*2+(G-255)**2*4+(B-255)**2*3;
-  const d1=R*R*2+G*G*4+B*B*3;
-  if(R>G+28&&R>B+28&&R>70){
+  if(mode==='none')return allowRed?2:lum<136?1:0;
+  if(allowRed){
+   const d0=(R-255)**2*2+(G-255)**2*4+(B-255)**2*3;
+   const d1=R*R*2+G*G*4+B*B*3;
    const d2=(R-215)**2*2+(G-28)**2*4+(B-26)**2*3;
    if(d2<=d0&&d2<=d1)return 2;
   }
   return lum<132?1:0;
  }
- if(mode==='fs'){
+ if(br){
+  for(let i=0;i<tw*th*4;i+=4){p[i]=clamp(p[i]+br);p[i+1]=clamp(p[i+1]+br);p[i+2]=clamp(p[i+2]+br)}
+ }
+ if(mode==='anime'){
+  // Manga-style crisp output: slight luminance unsharp mask + clean highlights + Bayer screentone.
+  const lum=new Float32Array(tw*th);
+  for(let i=0;i<tw*th;i++){const j=i*4;lum[i]=0.299*p[j]+0.587*p[j+1]+0.114*p[j+2]}
+  const mat=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+  for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
+   const idx=y*tw+x,i=idx*4,R=p[i],G=p[i+1],B=p[i+2];
+   const l=lum[idx];
+   let avg=l;
+   if(x>0&&x<tw-1&&y>0&&y<th-1)avg=(lum[idx-1]+lum[idx+1]+lum[idx-tw]+lum[idx+tw])*0.25;
+   // Boost dark edges (eyes, hair lines, mouth) without haloing bright skin.
+   const edge=l-avg;
+   let v=l+(edge<-4?edge*1.35:edge*0.45);
+   v=clamp((v-128)*1.18+138);
+   let k=0;
+   if(isRed(R,G,B)){
+    const tBias=(mat[(y&3)*4+(x&3)]/16-0.5)*56;
+    const d0=(R+tBias-255)**2*2+(G+tBias-255)**2*4+(B+tBias-255)**2*3;
+    const d1=(R+tBias)**2*2+(G+tBias)**2*4+(B+tBias)**2*3;
+    const d2=(R+tBias-215)**2*2+(G+tBias-28)**2*4+(B+tBias-26)**2*3;
+    k=(d2<=d0&&d2<=d1)?2:(v<110?1:0);
+   }else{
+    // Pure white for bright skin/sky; sharp black for dark lineart; gentle screentone for mid hair.
+    if(v>=192)k=0;
+    else if(v<=92)k=1;
+    else k=v<92+(mat[(y&3)*4+(x&3)]+0.5)*6.25?1:0;
+   }
+   p[i]=pal[k][0];p[i+1]=pal[k][1];p[i+2]=pal[k][2];p[i+3]=255;
+  }
+ }else if(mode==='fs'){
   const buf=new Float32Array(tw*th*3);
   for(let i=0;i<tw*th*3;i+=3){const j=i/3*4;buf[i]=p[j];buf[i+1]=p[j+1];buf[i+2]=p[j+2]}
-  const clamp=v=>v<0?0:v>255?255:v;
   for(let y=0;y<th;y++){
    const rev=y&1,x0=rev?tw-1:0,x1=rev?-1:tw,step=rev?-1:1;
    for(let x=x0;x!==x1;x+=step){
-    const o=(y*tw+x)*3,R=buf[o],G=buf[o+1],B=buf[o+2];
-    const k=pick(R,G,B),q=quant[k],c4=(y*tw+x)*4;
+    const o=(y*tw+x)*3,R=buf[o],G=buf[o+1],B=buf[o+2],c4=(y*tw+x)*4;
+    const k=pick(R,G,B,isRed(p[c4],p[c4+1],p[c4+2])),q=quant[k];
     p[c4]=pal[k][0];p[c4+1]=pal[k][1];p[c4+2]=pal[k][2];p[c4+3]=255;
     const eR=(R-q[0])*0.9,eG=(G-q[1])*0.9,eB=(B-q[2])*0.9;
     const spread=(nx,ny,w)=>{if(nx>=0&&nx<tw&&ny<th){const t=(ny*tw+nx)*3;buf[t]=clamp(buf[t]+eR*w);buf[t+1]=clamp(buf[t+1]+eG*w);buf[t+2]=clamp(buf[t+2]+eB*w)}};
@@ -182,12 +224,12 @@ function drawArt(ctx){
   const mat=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
   for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
    const i=(y*tw+x)*4,bias=(mat[(y&3)*4+(x&3)]/16-0.5)*76;
-   const k=pick(p[i]+bias,p[i+1]+bias,p[i+2]+bias);
+   const k=pick(p[i]+bias,p[i+1]+bias,p[i+2]+bias,isRed(p[i],p[i+1],p[i+2]));
    p[i]=pal[k][0];p[i+1]=pal[k][1];p[i+2]=pal[k][2];p[i+3]=255;
   }
  }else{
   for(let i=0;i<tw*th*4;i+=4){
-   const k=pick(p[i],p[i+1],p[i+2]);
+   const k=pick(p[i],p[i+1],p[i+2],isRed(p[i],p[i+1],p[i+2]));
    p[i]=pal[k][0];p[i+1]=pal[k][1];p[i+2]=pal[k][2];p[i+3]=255;
   }
  }
@@ -322,18 +364,19 @@ function draft(){
   const tmp=document.createElement('canvas');tmp.width=212;tmp.height=104;
   const t=tmp.getContext('2d');t.fillStyle='#ffffff';t.fillRect(0,0,212,104);
   const sw=art.width,sh=art.height;
+  const px=+$('panX').value/100,py=+$('panY').value/100,zm=Math.max(1,+$('zoom').value/100);
   if($('fit').value==='contain'){
-   const k=Math.min(212/sw,104/sh),dw=sw*k,dh=sh*k;
-   t.drawImage(art,(212-dw)/2,(104-dh)/2,dw,dh);
+   const k=Math.min(212/sw,104/sh)*zm,dw=sw*k,dh=sh*k;
+   t.drawImage(art,(212-dw)*px,(104-dh)*py,dw,dh);
   }else{
    const sr=sw/sh,dr=212/104;
-   let sx=0,sy=0,cw=sw,ch=sh;
-   if(sr>dr){cw=sh*dr;sx=(sw-cw)/2}else{ch=sw/dr;sy=(sh-ch)/2}
-   t.drawImage(art,sx,sy,cw,ch,0,0,212,104);
+   let cw=sr>dr?sh*dr:sw,ch=sr>dr?sh:sw/dr;
+   cw/=zm;ch/=zm;
+   t.drawImage(art,(sw-cw)*px,(sh-ch)*py,cw,ch,0,0,212,104);
   }
   data=tmp.toDataURL();
  }
- return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,data})
+ return JSON.stringify({preset:$('preset').selectedIndex,txt:fields.map(([f,s])=>[f.value,s.selectedIndex]),x:$('cx').value,y:$('cy').value,date:$('date').value,hrs:$('hrs').checked,line:$('line').checked,fit:$('fit').value,dither:$('dither').value,panX:$('panX').value,panY:$('panY').value,zoom:$('zoom').value,bright:$('bright').value,data})
 }
 $('save').onclick=()=>{
  try{const s=draft();if(window.GuTag)GuTag.save(s);else localStorage.setItem('gu440-draft',s);statusEl.textContent='草稿已留在这台设备上。'}
@@ -346,7 +389,8 @@ $('load').onclick=async()=>{
   if(d.data){const img=new Image();img.src=d.data;await img.decode();art=img}else art=null;
   $('preset').selectedIndex=d.preset;defaults();fields.forEach(([f,s],i)=>{f.value=d.txt[i][0];s.selectedIndex=d.txt[i][1]});
   $('cx').value=d.x;$('cy').value=d.y;$('date').value=Number(d.date)===2?0:d.date;$('hrs').checked=d.hrs;$('line').checked=d.line;
-  $('fit').value=d.fit||'cover';$('dither').value=d.dither||'fs';
+  $('fit').value=d.fit||'cover';$('dither').value=d.dither||'anime';
+  $('panX').value=d.panX??50;$('panY').value=d.panY??50;$('zoom').value=d.zoom??100;$('bright').value=d.bright??10;
   $('art').value='';draw();statusEl.textContent='已载入本机草稿。';
  }catch{statusEl.textContent='没有可用的本地草稿。'}
 };
