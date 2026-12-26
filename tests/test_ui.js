@@ -14,6 +14,22 @@ const test=`
  };
  function ensure(ok,msg){if(!ok)throw Error(msg)}
  const tap=()=>reader.onreading({serialNumber:'a',message:{records:[record||{mediaType:mime}]}});
+ const oldTag=(id,records=[{recordType:'url'}])=>reader.onreading({serialNumber:id,message:{records}});
+ await start(true);await oldTag('a');
+ ensure(!writes&&!$('replaceTag').hidden,'protect existing record');
+ $('replaceTag').click();await oldTag('b');await oldTag('a');
+ ensure(!writes&&!$('replaceTag').hidden,'wrong UID cancels overwrite');
+ $('replaceTag').click();await oldTag('a');
+ ensure(writes===1&&!mode&&record.data.getUint8(5)===8,'replace and sync');
+ await start(true);await oldTag('',[record,{recordType:'text'}]);
+ ensure(writes===1&&$('replaceTag').hidden,'missing UID');$('cancel').click();
+ await start(false);await oldTag('a');$('replaceTag').click();$('cancel').click();
+ await start(false);await oldTag('a');ensure(writes===1,'cancel clears overwrite');
+ $('replaceTag').click();await oldTag('a');
+ ensure(writes===2&&record.data.getUint8(5)===0,'replace and write first packet');
+ if(mode)$('cancel').click();
+ await start(true);await oldTag('a',[{recordType:'empty'}]);
+ ensure(writes===3&&!mode,'blank tag');record=null;
  $('save').click();fields[0][0].value='changed';await $('load').onclick();
  ensure(fields[0][0].value==='你好','draft');
  const output=[];window.Date=class extends Date{constructor(...args){if(!args.length)super(2026,11,26,15,48,0);else super(...args)}};

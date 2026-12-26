@@ -37,7 +37,7 @@ section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0
 </fieldset>
 <hr>
 <section><button id="write" class="primary">写入钟面并校时</button><button id="sync">只校时</button></section>
-<section id="txActions"><button hidden id="retry">重发当前包</button><button hidden id="restart">从第 1 包重发</button><button hidden id="cancel">结束传输</button></section>
+<section id="txActions"><button hidden id="replaceTag">覆盖此标签的旧内容</button><button hidden id="retry">重发当前包</button><button hidden id="restart">从第 1 包重发</button><button hidden id="cancel">结束传输</button></section>
 <output id="status" aria-live="polite"></output>
 <small>只靠近已刷画布版的价签。写入会覆盖 NFC 上的内容。每包碰一次，中间移开约 4 秒。最后一包写完即可移开。只校时会调用 Flash 中的钟面。</small>
 </main>
@@ -532,7 +532,8 @@ setInterval(()=>{let m=new Date().getMinutes();if(!mode&&m!==last){last=m;draw()
 let ac=null,txCtrl=null;
 function nativeResult(done,text){if(done)finish(text);else statusEl.textContent=text}
 function lock(v){mode=v;$('controls').disabled=$('write').disabled=$('sync').disabled=!!v;$('cancel').hidden=!v;if(!v){$('retry').hidden=$('restart').hidden=true;txCtrl=null;draw()}}
-function finish(text){if(ac)ac.abort();ac=null;lock(0);statusEl.textContent=text}
+function finish(text){if(ac)ac.abort();ac=null;$('replaceTag').hidden=true;lock(0);statusEl.textContent=text}
+$('replaceTag').onclick=()=>txCtrl?.replaceTag();
 $('cancel').onclick=()=>{if(window.GuTag)GuTag.stop();finish('已停止。再次写入同一画面可以续传。')};
 $('retry').onclick=()=>{if(txCtrl)txCtrl.retry()};
 $('restart').onclick=()=>{if(txCtrl)txCtrl.restart()};
@@ -546,11 +547,17 @@ async function start(sync){
  if(!window.NDEFReader||!isSecureContext){statusEl.textContent='写入需要安卓 Chrome 和 HTTPS。当前可编辑和预览。';return}
  const jobs=sync?[new Uint8Array(700)]:queue;
  if(!jobs.length){statusEl.textContent='请先检查画布位置。';return}
- let index=0,lastWritten=-1,serial='',busy=false,retrySame=false,missCount=0;
+ let index=0,lastWritten=-1,serial='',busy=false,retrySame=false,missCount=0,replaceOnce='';
  const reader=new NDEFReader(),ctrl=new AbortController();ac=ctrl;const signal=ctrl.signal;
  const sameBody=(p,body)=>p&&p.index<jobs.length&&jobs[p.index].every((v,k)=>p.body[k]===v);
  const showRecovery=show=>{$('retry').hidden=$('restart').hidden=sync||!show};
  txCtrl={
+  replaceTag(){
+   if(!serial||busy||signal.aborted||$('replaceTag').hidden)return;
+   replaceOnce=serial;
+   $('replaceTag').hidden=true;
+   statusEl.textContent='请移开手机，再碰同一张价签。将覆盖旧 NFC 记录并'+(sync?'校时。':'写入钟面。');
+  },
   retry(){
    index=Math.max(0,lastWritten>=0?lastWritten:index);
    retrySame=true;missCount=0;
@@ -567,11 +574,23 @@ async function start(sync){
   if(busy||signal.aborted)return;
   busy=true;
   try{
+   const replace=!!replaceOnce&&replaceOnce===e.serialNumber;
+   replaceOnce='';
+   $('replaceTag').hidden=true;
    if(serial&&e.serialNumber!==serial)throw Error('请使用同一张价签');
    serial=e.serialNumber;
-   const rec=e.message.records.find(r=>r.mediaType===mime);
-   if(!rec&&e.message.records.some(r=>r.recordType!=='empty'))throw Error('标签有其他内容，已跳过');
-   if(!sync&&!retrySame){
+   const rec=e.message.records.find(r=>r.mediaType?.toLowerCase()===mime);
+   const foreign=e.message.records.find(r=>r.recordType!=='empty'&&r.mediaType?.toLowerCase()!==mime);
+   if(foreign&&!replace){
+    showRecovery(false);
+    $('replaceTag').hidden=!serial;
+    const kind=foreign.mediaType||foreign.recordType||'未知类型';
+    statusEl.textContent='读到其他 NFC 记录（'+kind+'），尚未写入。'+(serial?
+     '若这是已刷机的 GU440，可点「覆盖此标签的旧内容」，再碰同一张。原 NFC 记录会被替换。':
+     '未读到标签序列号，无法核对目标。请结束传输后重新贴近。');
+    return;
+   }
+   if(!sync&&!retrySame&&!foreign){
     const p=unpackRecord(rec?.data);
     if(sameBody(p,jobs[p?.index])){
      missCount=0;
@@ -607,13 +626,13 @@ async function start(sync){
    for(let attempt=0;attempt<2;attempt++){
     if(signal.aborted)return;
     try{
-     await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal});
+     await reader.write({records:[{recordType:'mime',mediaType:mime,data}]},{signal,overwrite:true});
      writeOk=true;break;
     }catch(writeErr){
      lastErr=writeErr;
      if(signal.aborted)return;
      // Retry once in place for transient RF dips or NT3H2111 I2C busy locks.
-     if(attempt===0&&/io error|notreadable|network/i.test(String(writeErr.message||writeErr.name))){
+     if(!foreign&&attempt===0&&/io error|notreadable|network/i.test(String(writeErr.message||writeErr.name))){
       statusEl.textContent='接触抖动，正在原地重试第 '+label+' 包，请保持不动…';
       await new Promise(res=>setTimeout(res,150));
       continue;
