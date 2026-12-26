@@ -98,7 +98,13 @@ static void calibrate(uint32_t stamp) {
     baseline=stamp;
 }
 #include "ntag.h"
+#ifdef JS_FAST
+#include "../efr32fg22/pdi.h"
+#include "../efr32fg22/js_fast.h"
+#define fast_refresh js_refresh
+#else
 #include "panel.h"
+#endif
 #ifdef FAST_CLOCK
 #include "fast.h"
 #endif

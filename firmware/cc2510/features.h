@@ -1,4 +1,10 @@
-#ifdef MOCK_NOR
+#ifdef RFRTX023L
+static int8_t temperature;
+static void sample_temperature(void){
+    int t=((R(0x40004088)&2047)+1)/4-273;
+    temperature=t>=-40 && t<=85?t:-128;
+}
+#elif defined(MOCK_NOR)
 static int8_t temperature=21;
 static void sample_temperature(void) {}
 #else

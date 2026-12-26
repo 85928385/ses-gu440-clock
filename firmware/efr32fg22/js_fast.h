@@ -1,0 +1,75 @@
+// 213 JS0E1. Each group contains repeat count and six level/duration pairs.
+static void js_wave(unsigned r,unsigned reverse){
+    unsigned level=r==0x22?128:r==0x23?64:0;
+    if(reverse && level)level^=192;
+    cmd(r);CS=0;
+#ifdef JS_CLEAN
+    unsigned opposite=level?level^192:0;
+    for(unsigned d=2;d<=4;d+=2){
+        shift(1);
+        shift(opposite|d);shift(level|d);
+        shift(opposite|d);shift(level|d);
+        shift(1);shift(1);
+    }
+    shift(1);shift(level|18);shift(level|16);shift(level|16);
+#else
+    shift(1);shift(level|12);shift(level|12);shift(level|12);
+#endif
+    shift(1);shift(1);shift(1);
+#ifdef JS_CLEAN
+    unsigned start=21;
+#else
+    unsigned start=7;
+#endif
+    for(unsigned i=start;i<56;i++)shift(i%7==0?1:0);
+    CS=1;
+}
+static void js_plane(unsigned bank,unsigned minute){
+    clear_plane();moving=1;
+    digit(74,minute/10);digit(102,minute%10);
+    moving=0;
+    transmit(bank);
+}
+static int js_refresh(uint8_t minute){
+    int ok=0;
+    sample_temperature();
+    if(temperature<0 || temperature>40)return 0;
+    logbuf[13]=logbuf[15]=logbuf[31]=0;
+    logbuf[19]=1;
+    CS=1;DC=1;POWER_N=0;delay(10);
+    RST=1;delay(5);RST=0;delay(10);RST=1;delay(20);
+    cmd(0);spi(0x0e);
+    if(!wait_ready(8))goto off;
+    cmd(0xe5);spi(temperature);
+    cmd(0xe0);spi(2);
+    cmd(0);CS=0;shift(0xff);shift(0x8f);CS=1;
+    cmd(0x50);spi(7);
+    delay(160);
+    for(unsigned r=0x20;r<=0x24;r++)js_wave(r,0);
+    js_plane(0x10,shown);
+    js_plane(0x13,minute);
+    cmd(4);spi(0);
+    if(!wait_ready(1))goto off;
+    cmd(0x12);spi(0);
+    for(unsigned n=0;BUSY && n<100;n++)delay(1);
+#ifdef __SDCC
+    unsigned ms=0;
+    while(!BUSY && ms<4000){delay(1);++ms;}
+#else
+    uint32_t t=cycles;
+    while(!BUSY && cycles-t<19000u*4000)delay(1);
+    unsigned ms=(cycles-t)/19000;
+#endif
+    logbuf[16]=ms>>8;logbuf[17]=ms;
+    if(ms)logbuf[13]|=2;
+    if(!BUSY && !wait_ready(2))goto off;
+    delay(100);cmd(2);
+    if(!wait_ready(4))goto off;
+    if(ms>=100 && ms<4000){
+        logbuf[19]=0;logbuf[31]|=2;
+        ++logbuf[14];++logbuf[18];ok=1;
+    }
+off:
+    RST=0;delay(10);CS=0;DC=0;P0_3=0;POWER_N=1;
+    return ok;
+}

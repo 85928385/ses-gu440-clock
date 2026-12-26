@@ -12,6 +12,7 @@ static void check_day(uint16_t date) {
 static uint8_t can_fast(uint8_t h,uint8_t m) {
     return valid && !dirty && !fast_disabled && shown_hour==h && shown<m;
 }
+#if !defined(JS_FAST) || defined(DEMO5)
 static void differential_lut(void) {
     uint8_t reg,i;
     for(reg=0x20;reg<=0x24;reg++) {
@@ -50,6 +51,8 @@ static void minute_plane(uint8_t channel,uint8_t minute) {
     cmd(channel);
     for(i=0;i<sizeof frame;i++) spi((uint8_t)~frame[i]);
 }
+#endif
+#ifndef JS_FAST
 static uint8_t fast_refresh(uint8_t m) {
     uint16_t ms=0;
     uint8_t ok=0;
@@ -103,3 +106,4 @@ off:
     RST=0; CS=0; DC=0; P0_3=0; POWER_N=1;
     return ok;
 }
+#endif

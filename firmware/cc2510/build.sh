@@ -19,6 +19,10 @@ if [ "${1:-}" = canvas ]; then
     name=canvas
     flags="-DFAST_CLOCK -DFAST_C2 -DCANVAS"
 fi
+if [ "${1:-}" = canvas-js ]; then
+    name=canvas-js
+    flags="-DFAST_CLOCK -I. -DJS_FAST -DJS_CLEAN -DCANVAS"
+fi
 if [ "${1:-}" = scan ]; then
     name=scan
     flags="-DFLASH_SCAN"

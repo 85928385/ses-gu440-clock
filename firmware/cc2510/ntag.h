@@ -1,4 +1,5 @@
 // NT3H2111 block read, open drain with clock stretching.
+#ifndef RFRTX023L
 #define DLOW() (P0DIR|=0x10)
 #define DFLOAT() (P0DIR&=~0x10)
 #define CLOW() (P0DIR|=0x40)
@@ -7,6 +8,9 @@ static void pause_bus(void) {
     volatile uint8_t i=10;
     while(--i) { NOP(); }
 }
+#else
+static void pause_bus(void){us(5);}
+#endif
 static uint8_t high_clock(void) {
     uint16_t n=4000;
     CFLOAT();
@@ -70,6 +74,7 @@ fail:
 }
 
 static uint8_t seen_packet;
+#ifndef RFRTX023L
 static uint8_t flash_spi_byte(uint8_t v) {
     uint8_t i,r=0;
     for(i=0;i<8;i++) { P1_6=(v&128)!=0; P1_5=1; r=(r<<1)|P1_7; P1_5=0; v<<=1; }
@@ -84,6 +89,7 @@ static void probe_flash(void) {
     logbuf[27]=a; logbuf[28]=b; logbuf[29]=c;
 }
 
+#endif
 static uint8_t write_block(uint8_t id,const __xdata uint8_t *src) {
     uint8_t i,ok=0;
     if(!start(address<<1) || !send(id)) goto end;
@@ -92,10 +98,15 @@ static uint8_t write_block(uint8_t id,const __xdata uint8_t *src) {
 end:
     stop(); delay(10); return ok;
 }
+#ifndef NTAG_BUS_ONLY
 static uint8_t discover(void) {
     uint8_t i;
     address=0x55;
+#ifdef RFRTX023L
+    for(i=0;i<1;i++) {
+#else
     for(i=0;i<121;i++) {
+#endif
         if(i) address=i;
         if(!SCL || !SDA) break;
         if(start(address<<1)) {
@@ -154,7 +165,10 @@ static uint8_t last_poll;
 static void poll_tag(uint8_t boot) {
     uint8_t i,pos,same;
     uint16_t j;
-    TAG=1; P1_4=1;
+    TAG=1;
+#ifndef RFRTX023L
+    P1_4=1;
+#endif
     DFLOAT(); CFLOAT();
     delay(4);
 #ifndef CANVAS
@@ -225,8 +239,16 @@ static void poll_tag(uint8_t boot) {
         if(delta>50400L) --local_day;
         if(delta< -43200L) ++local_day;
         calibrate(stamp);
+#ifdef RFRTX023L
+        __asm volatile("cpsid i":::"memory");
+#endif
         set_time(frame[pos+2],frame[pos+3],frame[pos+4]);
+#ifdef RFRTX023L
+        today=local_day;
+        __asm volatile("cpsie i":::"memory");
+#else
         EA=0; today=local_day; EA=1;
+#endif
         token[0]=0x47; token[1]=0x55;
         for(i=0;i<4;i++) token[2+i]=frame[pos+6+i];
         ++logbuf[21];
@@ -238,17 +260,29 @@ done:
 #if !defined(PREPARE_GU440) && !defined(CLOCK_TEST) && !defined(CANVAS)
     if(boot) probe_flash();
 #endif
-    P1_4=1; TAG=0;
+#ifndef RFRTX023L
+    P1_4=1;
+#endif
+    TAG=0;
     DLOW(); CLOW();
 }
 
 static void service(void) {
+#ifdef RFRTX023L
+    __asm volatile("cpsid i":::"memory");
+#else
     EA=0;
+#endif
     logbuf[3]=hh; logbuf[4]=mm; logbuf[5]=ss;
+#ifdef RFRTX023L
+    __asm volatile("cpsie i":::"memory");
+#else
     EA=1;
+#endif
     logbuf[6]=valid;
     if((uint8_t)(uptime-last_poll)>=2) {
         last_poll=uptime;
         poll_tag(0);
     }
 }
+#endif // NTAG_BUS_ONLY

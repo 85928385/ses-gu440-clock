@@ -1,10 +1,8 @@
 # ses-gu440-clock 使用教程
 
-本文档介绍在价签已刷入 CC2510 固件的前提下，如何通过网页或手机完成表盘定制、画面写入、日常校时与漂移补偿。
+本文档介绍在价签已刷入 **CC2510F32** 或 **EFR32FG22** 画布版固件的前提下，如何通过网页或手机完成表盘定制、画面写入、日常校时与漂移补偿。两套主控共用同一个 [`web/GU440.html`](web/GU440.html)（区别在于 CC2510 使用外置 W25X10 双槽，EFR32FG22 使用片内 `0x3C000 / 0x3E000` 双槽）。
 
-> **刷入教程与新平台说明**
-> - **固件刷入教程**（接线、解锁/烧录、初始化 NFC 与排错）**后续会补上**，请关注 [docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)。
-> - **EFR32FG22 版本固件** **后续会补上**，当前内容仅针对 **CC2510F32** 版本。
+> **接线与刷入教程**：双平台接线、CC-Debug、EFR32FG22 免 `nRST` 解锁与烧录步骤见 [docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)；预编译固件见 [releases/cc2510/](releases/cc2510/README.md) 与 [releases/efr32fg22/](releases/efr32fg22/README.md)。
 
 ---
 

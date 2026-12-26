@@ -6,7 +6,9 @@
 static __xdata uint8_t active[16], work[16], check[16];
 static uint16_t slot;
 static uint8_t custom, storage_ok;
-#ifndef MOCK_NOR
+#ifdef RFRTX023L
+#include "storage.h"
+#elif !defined(MOCK_NOR)
 static void nor_cmd(uint8_t op) { P1_4=0; flash_spi_byte(op); }
 static void nor_end(void) { P1_4=1; }
 static void nor_address(uint8_t op,uint16_t a) {
@@ -183,7 +185,10 @@ static uint8_t canvas_plane(uint8_t color) {
 static void init_canvas(void) {
     uint8_t k;
     uint16_t j;
-    probe_flash(); mount_canvas();
+#ifndef RFRTX023L
+    probe_flash();
+#endif
+    mount_canvas();
     if(storage_ok && (!slot || restore_face) && nor_open()) {
         if((restore_face && slot) || (nor_blank(SLOT_A) && nor_blank(SLOT_A+4096) &&
            nor_blank(SLOT_B) && nor_blank(SLOT_B+4096))) {

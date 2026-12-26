@@ -4,6 +4,7 @@ param(
     [switch]$PrepareNfc,
     [switch]$Replace,
     [switch]$Classic,
+    [switch]$Js,
     [string]$ToolPath
 )
 $ErrorActionPreference='Stop'
@@ -25,5 +26,8 @@ if ($PrepareNfc) {
         throw 'Unexpected NTAG layout or NFC provisioning failed. Check report.'
     }
 }
-$target=if ($Classic) { 'clock.bin' } else { 'canvas.bin' }
+if ($Classic -and $Js) {
+    throw 'Cannot use -Classic and -Js together.'
+}
+$target=if ($Classic) { 'clock.bin' } elseif ($Js) { 'canvas-js.bin' } else { 'canvas.bin' }
 Write-Gu440Application $target ($Replace.IsPresent -or $PrepareNfc.IsPresent)

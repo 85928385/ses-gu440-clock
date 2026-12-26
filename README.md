@@ -2,17 +2,19 @@
 
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 [![MCU: CC2510F32](https://img.shields.io/badge/CC2510F32-Ready-brightgreen.svg)](#硬件支持)
-[![MCU: EFR32FG22](https://img.shields.io/badge/EFR32FG22-Planned-lightgrey.svg)](firmware/efr32fg22/README.md)
+[![MCU: EFR32FG22](https://img.shields.io/badge/EFR32FG22-Ready-brightgreen.svg)](#硬件支持)
+[![Panels](https://img.shields.io/badge/Panels-FS091%2F093%20%7C%20JS0E1%2F0C2-red.svg)](#按主控和屏幕选固件)
 [![Display](https://img.shields.io/badge/Display-2.2%22%20212%C3%97104%20BWR-red.svg)](#硬件支持)
 [![Web NFC](https://img.shields.io/badge/Config-Web%20NFC-orange.svg)](web/GU440.html)
 
-面向 **SES-imagotag Vusion 2.2（GU440）** 212×104 黑白红三色墨水屏的开源 **NFC 时钟固件**（附带配套网页校时与表盘编辑工具）。因为这款价签本身没有蓝牙，所以通过板载 NFC 碰一碰来完成校时、切换表盘与修改底图。
+面向 **SES-imagotag Vusion 2.2** 系列 212×104 黑白红三色墨水屏的开源 **NFC 时钟固件**（附带配套网页校时与表盘编辑工具），同时支持 **`CC2510F32`（`GU440` / `EDG3-0220-A`）** 与 **`EFR32FG22`（`RFRTx023L` / `EDG3-0220-B`）** 两套主控方案以及 **`FS` / `JS`** 两个屏幕家族。因为这两款价签本身没有蓝牙，所以通过板载 NFC 碰一碰完成校时、切换表盘与修改底图。
 
-> **项目简介（English）**：Open-source NFC clock firmware for SES-imagotag Vusion 2.2 (GU440, CC2510; EFR32FG22 planned). Licensed under GPL-3.0.
+> **项目简介（English）**：Open-source NFC clock firmware for SES-imagotag Vusion 2.2 (`CC2510F32` GU440 / EDG3-0220-A and `EFR32FG22` RFRTx023L / EDG3-0220-B) supporting both `FS` and `JS` 212×104 BWR panels. Licensed under GPL-3.0.
 
-> **待补充说明**
-> - **详细刷入教程**：CC2510 仅支持 **CC-Debug** 调试/烧录；作者自用的 ESP32-S3 探针新版 CC-Debug 功能尚未整理开源，后续将与详细刷入教程一并补上，详见 [docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)。
-> - **EFR32FG22 版本**：后续补充，详见 [firmware/efr32fg22/README.md](firmware/efr32fg22/README.md)。
+> **快速入口**
+> - **接线、解锁与刷入教程（双平台完整版）**：[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)（含 CC2510 `ESP32-S3 CherryDAP` CC-Debug 接线图，以及 EFR32FG22 免 `nRST` DCI 解锁与 SWD 防偷电指南）
+> - **ESP32-S3 CC-Debug 探针**：[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)（已同步更新 CC-Debug 支持）
+> - **EFR32FG22 预编译固件与源码说明**：[releases/efr32fg22/](releases/efr32fg22/README.md) · [firmware/efr32fg22/README.md](firmware/efr32fg22/README.md)
 
 ---
 
@@ -38,35 +40,87 @@
 
 - **NFC 校时与配盘**：硬件本身没有蓝牙，因此直接利用板载 NFC（1K NTAG）配合本机 Sleep Timer 实现校时、表盘切换与底图更新。
 - **配套单文件 Web NFC 校时与表盘页**：托管 [web/GU440.html](web/GU440.html) 到 HTTPS 后即可用安卓 Chrome 直接校时、选表盘、改文字或绘制底图（支持缝合像素 12 / 正格点黑 16 点阵与本机草稿）。
-- **混合刷新策略**：
-  - 上电、整点、每天本地 `00:00` 跨日以及 NFC 提交画面时执行三色全刷；
-  - 同小时换分采用 **C2 黑白差分局刷**（窗口 `52×48`），缩短换分耗时并减少整屏闪烁；
+- **混合刷新策略（按屏幕家族独立适配）**：
+  - 上电、整点、每天本地 `00:00` 跨日以及 NFC 提交画面时执行三色全刷（FS 约 38～39 s，JS 约 25 s）；
+  - 同小时换分采用黑白差分局刷：**FS 家族**（6 字节波形）实测 **`1.529 s`**，**JS 家族**（`clean.bin` 7 字节波形）实测 **`1.546 s`**（`quick.bin` 极速版 `784 ms`）；
   - 纯月历模式无分钟刷新，整点更新温度。
 - **2000～2099 离线农历日历**：固件与网页共用同一份压缩月首表，支持周末红字、当日红圈、干支生肖年（按正月初一切换）与 ISO 周次。
-- **片内温度显示**：读取 CC2510 12 位 ADC 通道 14（未做单点校准，仅供参考），随全刷更新；可选「原版 · 无温度」布局隐藏，自由画布时钟置于右上角时优先显示时钟。
-- **自动走时与漂移补偿**：使用 26 MHz 晶振校准低频 RC；首次 NFC 校时建立基准，6 小时～90 天内再次校时自动估算频偏并以 `1/16` 低频周期为单位做分数累积补偿，结果连同 CRC 持久化于 NTAG 用户块 `0x36`。
-- **双槽外置 Flash 安全存储**：画布版仅使用板载 W25X10 的 `0x4000～0x7FFF`（双 8 KiB 槽），写入后按页回读校验 CRC 与解码长度再提交，重启自动选择较新有效槽；全空时自动载入出厂默认五行模板。
+- **片内温度显示**：CC2510 读取 12 位 ADC 通道 14、EFR32FG22 读取片内 EMU 温度（均未做单点校准，可能高于室温，仅供参考），随全刷更新；可选「原版 · 无温度」布局隐藏，自由画布时钟置于右上角时优先显示时钟。
+- **自动走时与漂移补偿**：CC2510 使用 26 MHz 晶振校准低频 RC + Sleep Timer，EFR32FG22 使用 LFRCO + RTCC；首次 NFC 校时建立基准，6 小时～90 天内再次校时自动估算频偏并以 `1/16` 低频周期为单位做分数累积补偿，结果连同 CRC 持久化于 NTAG 用户块 `0x36`。
+- **双槽安全画布存储（掉电保留）**：CC2510 使用外置 W25X10 的 `0x4000～0x7FFF`（双 8 KiB 槽）；EFR32FG22 无须外挂 Flash，直接使用片内 Flash 最后两页（`0x3C000 / 0x3E000`，各 8 KiB）。两平台均为整包校验 CRC 与长度通过后才提交新槽，重启自动选择较新有效槽，全空时载入出厂默认五行模板。
 
 ---
 
 ## 硬件支持
 
-| 型号 | 主控 | 屏幕 | NFC / 存储 | 当前状态 |
-| :--- | :--- | :--- | :--- | :--- |
-| SES-imagotag Vusion 2.2（GU440） | TI **CC2510F32**（8104） | 212×104 黑白红（标签 `SE2213FS091`） | 1K NTAG（I²C `0x55`）、W25X10 | **已支持**（画布版 + 经典版） |
-| SES-imagotag Vusion 2.2（GU440） | Silicon Labs **EFR32FG22** | 212×104 黑白红 | — | **计划中，后续补充** |
+| 型号 | 主控 | 屏幕 | 存储 / NFC | 调试接口 | 当前状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| SES-imagotag Vusion 2.2（`GU440` / `EDG3-0220-A`） | TI **CC2510F32**（8104） | 212×104 黑白红（`SE2213FS` / `SE2213JS`） | W25X10 双槽 / 1K NTAG（`0x55`） | 正面 CC-Debug（ESP32-S3 CherryDAP） | **已支持**（画布版 + 经典版） |
+| SES-imagotag Vusion 2.2（`RFRTx023L` / `EDG3-0220-B`） | Silicon Labs **EFR32FG22**（C121GG QFN40，256 KiB Flash / 32 KiB RAM） | 212×104 黑白红（`SE2213JS0E1` / `JS0C2` / `FS`） | 片内双槽（`0x3C000/0x3E000`）/ `NT3H2111`（`0x55`） | 背面 SWD（DAPLink，免 `nRST` 解锁） | **已支持**（画布版 + JS 局刷 `1.546 s`） |
+
+> 屏幕料号说明：`SE2213JS0E1` 为 OEM 定制料号，对应公开标准型号 **Pervasive Displays `E2213JS0C1 / 0C2`**（规格书 `1P227-00`，24-pin FPC、w.iTC、每帧 2,756 字节）；详细参数与 OTP 实测见 [docs/refresh-notes.zh-CN.md](docs/refresh-notes.zh-CN.md)。
+
+### 硬件接线速查
+
+> **注意**：全部信号为 **3.3 V 电平**，禁止接 5 V；严禁同时装电池和接外部 `3.3 V`；不要同时连接两个目标板。完整解锁、防偷电与刷写步骤见 [docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)。
+
+#### CC2510F32（`GU440` / `EDG3-0220-A`，正面 CC-Debug）
+
+![CC2510 / ESP32-S3 CherryDAP CC-Debug 接线图](docs/images/cc2510-wiring.jpg)
+
+> **原图说明**：底图来自开源仓库 [andrei-tatar/imagotag-hack](https://github.com/andrei-tatar/imagotag-hack) 的 [`pictures/debug_port.png`](https://github.com/andrei-tatar/imagotag-hack/blob/master/pictures/debug_port.png)；本图在原图基础上补充了 ESP32-S3 CherryDAP 的 GPIO 标注、可选供电与安全提示。
+
+| ESP32-S3（CherryDAP） | CC2510 焊盘 | 功能 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `GPIO16` | `P2_1` | `DD` 调试数据 | TI 官方 CC-Debug Data |
+| `GPIO17` | `P2_2` | `DC` 调试时钟 | TI 官方 CC-Debug Clock |
+| `GPIO6` | `RST` | 芯片复位 | 独立 3.3 V `RESET_N` |
+| `GND` | `GND` | 共地 | 必接 |
+| `3V3` | `VCC` | 供电（可选） | 无电池时接；独立供电时不接（`P0_2` 不接） |
+
+#### EFR32FG22（`RFRTx023L` / `EDG3-0220-B`，背面 SWD）
+
+![EFR32FG22（RFRTx023L / EDG3-0220-B）背面 SWD 测试点与飞线实拍](docs/images/efr32fg22-wiring.jpg)
+
+| DAPLink（CMSIS-DAP / SWD） | EFR32FG22 脚位（QFN40） | 功能 | 说明 |
+| :--- | :--- | :--- | :--- |
+| `SWCLK` | `PA01`（第 22 脚） | SWD 时钟 | 默认弱下拉，勿误接第 24 脚 `PA03` |
+| `SWDIO` | `PA02`（第 23 脚） | SWD 数据 | 默认弱上拉，无需接 `nRST` |
+| `GND` | `GND` | 共地 | 必接 |
+| `3V3` | `VDD` | 供电 | 3.3 V；冷启动需注意 SWD 寄生偷电，建议直接拔插探针 USB |
+
+### 按主控和屏幕选固件
+
+主控和屏幕独立选型。先看主控，再看屏幕背面 SE2213 后面的字母。不能从主控推断屏幕型号。
+
+| 主控 | FS091 / FS093 | JS0E1 / JS0C2 |
+| --- | --- | --- |
+| CC2510 | [canvas.bin](releases/cc2510/canvas.bin) · 已实测 | [canvas-js.bin](releases/cc2510/canvas-js.bin) · 已编译，待上板 |
+| EFR32FG22 | [fs.bin](releases/efr32fg22/fs.bin) · 已编译，待上板 | [clean.bin](releases/efr32fg22/clean.bin) · 已实测 |
+
+在项目根目录选择一条命令。屏幕参数支持完整料号、后缀或 FS / JS 简写。
+
+```sh
+sh firmware/build.sh cc2510 FS093
+sh firmware/build.sh cc2510 JS0C2
+sh firmware/build.sh efr32fg22 FS091
+sh firmware/build.sh efr32fg22 SE2213JS0E1
+```
+
+脚本只编译，CC2510 输出到 `build/`，EFR32FG22 输出到 `firmware/efr32fg22/build/`，文件名同上表。未知完整料号会报错。固件不自动识别屏幕，不同主控的镜像不可互刷。
 
 ---
 
 ## 快速导航
 
 - **使用教程（推荐先看）**：[USAGE.zh-CN.md](USAGE.zh-CN.md)
-- **刷入教程（待补充）**：[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)
-- **预编译固件**：[releases/cc2510/](releases/cc2510/README.md)（含 SHA-256 校验）
-- **网页画布编辑器**：[web/GU440.html](web/GU440.html)
+- **接线、解锁与刷入指南（CC2510 & EFR32FG22）**：[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)
+- **预编译固件**：[releases/cc2510/](releases/cc2510/README.md) · [releases/efr32fg22/](releases/efr32fg22/README.md)（均含 SHA-256 校验）
+- **网页画布编辑器（两主控通用）**：[web/GU440.html](web/GU440.html)
 - **技术文档**：
+  - [EFR32FG22（RFRTx023L）源码与工具说明](firmware/efr32fg22/README.md)
   - [协议、Flash 布局与架构说明](docs/protocol-and-architecture.zh-CN.md)
-  - [刷新实验记录与 C2 波形](docs/refresh-notes.zh-CN.md)
+  - [刷新实验记录、FS/JS 对比与 OTP 实测](docs/refresh-notes.zh-CN.md)
   - [面板极性与红色平面分析](docs/display-polarity-analysis.zh-CN.md)
 
 ---
@@ -76,15 +130,17 @@
 ```text
 .
 ├── firmware/
+│   ├── build.sh         # 按 <主控> <屏幕家族> 统一构建入口
 │   ├── cc2510/          # CC2510F32 固件源码与 build.sh
-│   └── efr32fg22/       # EFR32FG22 移植占位（后续补充）
+│   └── efr32fg22/       # RFRTx023L EFR32FG22 固件源码与 DAPLink SWD 工具
 ├── releases/
-│   └── cc2510/          # 预编译通用固件（canvas.bin / clock.bin / prepare.bin / calibration.bin）
-├── web/                 # Web NFC 画布编辑器与单文件打包脚本（含 legacy/ 旧版入口）
+│   ├── cc2510/          # 预编译通用固件（canvas.bin / canvas-js.bin / clock.bin / prepare.bin / calibration.bin）
+│   └── efr32fg22/       # 预编译通用固件（clean.bin / quick.bin / clock.bin / fs.bin）
+├── web/                 # 通用 Web NFC 画布编辑器与单文件打包脚本（含 legacy/ 旧版入口）
 ├── android/             # Android 配套应用源码（调试签名 APK 不入库）
 ├── tools/               # 资源生成与辅助脚本（字库/农历表/刷写封装）
 ├── tests/               # 主机端协议、渲染、画布与浏览器自动化测试
-├── docs/                # 技术文档、刷入教程占位与预览图片
+├── docs/                # 接线刷入教程、技术文档、CC2510 接线图与预览图片
 ├── LICENSES/            # 第三方许可证（SIL OFL 1.1）
 ├── USAGE.zh-CN.md       # 完整使用教程
 ├── NOTICE               # 第三方致谢与字库声明
@@ -130,12 +186,14 @@ Android 配套应用构建需要 JDK 11、Android SDK Platform 32 与 Build Tool
 ## 路线图
 
 - [x] CC2510F32 离线时钟固件（经典版 / 画布版）
-- [x] C2 黑白差分分钟快刷与本地午夜强制全刷
+- [x] EFR32FG22（`RFRTx023L`）完整画布版、片内双槽存储、`NT3H2111` 初始化与免 `nRST` DCI 解锁
+- [x] FS / JS 两个屏幕家族差分局刷（`FS091/093` `1.529 s`、`JS0E1/0C2` `1.546 s`）与午夜强制全刷
 - [x] 8 种预设表盘、自由画布、2000～2099 离线农历日历与片内温度
-- [x] 单文件 Web NFC 画布编辑器与漂移补偿持久化
-- [ ] **详细硬件接线与固件刷入教程**（后续补充）
-- [ ] **EFR32FG22 版本时钟固件与对应文档**（后续补充）
-- [ ] 同步更新 Android 配套应用并完善长期功耗与走时实测数据
+- [x] 单文件 Web NFC 画布编辑器（两主控通用）与漂移补偿持久化
+- [x] 双平台硬件接线、DCI 解锁与刷入指南（[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)）
+- [ ] 实板验证交叉组合 `cc2510/canvas-js.bin` 与 `efr32fg22/fs.bin`
+- [ ] 开机自动读取屏幕 OTP 识别 `FS / JS` 家族，合并为单主控单固件
+- [ ] 完善 EFR32FG22 手机端 NFC 实传、同步更新 Android 配套应用并补齐长期功耗与走时实测
 
 ---
 
@@ -143,4 +201,4 @@ Android 配套应用构建需要 JDK 11、Android SDK Platform 32 与 Build Tool
 
 - 本项目源代码与文档采用 **[GNU General Public License v3.0 (GPL-3.0)](LICENSE)** 开源。
 - 内置点阵字模衍生自 **正格点黑 16**、**DotGothic16** 与 **缝合像素字体 12 简体等宽版**，遵循 **[SIL OFL 1.1](LICENSES/SIL-OFL-1.1.txt)**。详见 [NOTICE](NOTICE)。
-- 引脚与屏幕驱动参考 [andrei-tatar/imagotag-hack](https://github.com/andrei-tatar/imagotag-hack) 与 [ZinggJM/GxEPD2](https://github.com/ZinggJM/GxEPD2)，并查阅 TI SWRS055G / SWRA124、NXP NT3H2111/2211、Good Display GDEW0213Z16 及 Pervasive Displays 公开资料。
+- 参考与鸣谢：[andrei-tatar/imagotag-hack](https://github.com/andrei-tatar/imagotag-hack)、[georgestephanis/hacking-imagotags](https://github.com/georgestephanis/hacking-imagotags)、[TenOfNine/imagotag-vusion-esl-reverse-engineering](https://github.com/TenOfNine/imagotag-vusion-esl-reverse-engineering)、[PervasiveDisplays/EPD_Driver_GU_small](https://github.com/PervasiveDisplays/EPD_Driver_GU_small)、[ZinggJM/GxEPD2](https://github.com/ZinggJM/GxEPD2)、[SiliconLabs/gecko_sdk](https://github.com/SiliconLabs/gecko_sdk) 与 [ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)；并查阅 TI SWRS055G / SWRA124、NXP NT3H2111/2211、Good Display GDEW0213Z16 及 Pervasive Displays `1P227-00` 公开资料。
