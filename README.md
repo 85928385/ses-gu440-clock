@@ -187,7 +187,7 @@ Android 配套应用构建需要 JDK 11、Android SDK Platform 32 与 Build Tool
 
 - [x] CC2510F32 离线时钟固件（经典版 / 画布版）
 - [x] EFR32FG22（`RFRTx023L`）完整画布版、片内双槽存储、`NT3H2111` 初始化与免 `nRST` DCI 解锁
-- [x] FS / JS 两个屏幕家族差分局刷（`FS091/093` `1.529 s`、`JS0E1/0C2` `1.546 s`，`JS` 家族亦含 `JS072`）与午夜强制全刷
+- [x] FS / JS 两个屏幕家族差分局刷（`FS091/093` `1.529 s`、`JS0E1` `1.546 s`，已实测 `JS0E1` 与 `JS072`；`JS0C2` 未实测）与午夜强制全刷
 - [x] 8 种预设表盘、自由画布、2000～2099 离线农历日历与片内温度
 - [x] 单文件 Web NFC 画布编辑器（两主控通用）与漂移补偿持久化
 - [x] 双平台硬件接线、DCI 解锁与刷入指南（[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)）

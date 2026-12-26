@@ -18,7 +18,7 @@
 | 主控 | 屏幕 `FS091 / FS093` | 屏幕 `JS0E1 / JS0C2 / JS072` |
 | :--- | :--- | :--- |
 | **CC2510F32** | [`../releases/cc2510/canvas.bin`](../releases/cc2510/canvas.bin)（✅ 已实测） | [`../releases/cc2510/canvas-js.bin`](../releases/cc2510/canvas-js.bin)（🧪 已编译，待上板） |
-| **EFR32FG22** | [`../releases/efr32fg22/fs.bin`](../releases/efr32fg22/fs.bin)（🧪 已编译，待上板） | [`../releases/efr32fg22/clean.bin`](../releases/efr32fg22/clean.bin)（✅ 已实测 `JS0E1` / `JS0C2`；`JS072` 同属 JS 家族，待单独记录） |
+| **EFR32FG22** | [`../releases/efr32fg22/fs.bin`](../releases/efr32fg22/fs.bin)（🧪 已编译，待上板） | [`../releases/efr32fg22/clean.bin`](../releases/efr32fg22/clean.bin)（✅ 已实测 `JS0E1` / `JS072`；`JS0C2` 未实测） |
 
 两套主控均为完整画布版，共用同一个网页编辑器 [`../web/GU440.html`](../web/GU440.html)。校验和分别见 [`../releases/cc2510/SHA256SUMS.txt`](../releases/cc2510/SHA256SUMS.txt) 与 [`../releases/efr32fg22/SHA256SUMS.txt`](../releases/efr32fg22/SHA256SUMS.txt)。
 
@@ -209,7 +209,7 @@ python probe.py prepare    # 将 CC 从 E1 10 6D 0F 改为 E1 10 6D 00，保留�
 直接刷预编译镜像（根据屏幕背面 `SE2213` 后的字母选 **`clean.bin`（JS）** 或 **`fs.bin`（FS）**；**切勿用全片擦除升级**，以免清空片内 `0x3C000 / 0x3E000` 画布双槽）：
 
 ```powershell
-# JS0E1 / JS0C2 / JS072 屏幕（JS0E1 / JS0C2 已实测）
+# JS0E1 / JS072 屏幕（已实测；JS0C2 未实测）
 python device.py flash --file ..\..\releases\efr32fg22\clean.bin
 
 # FS091 / FS093 屏幕（已编译，待上板）
