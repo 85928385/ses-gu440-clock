@@ -16,11 +16,11 @@
 
 ## 2. 打开网页校时与表盘页
 
-启用 GitHub Pages（Source 选择 **GitHub Actions**）后，用 **Android Chrome** 直接打开：
+启用 GitHub Pages（`Deploy from a branch`，`main` / `/ (root)`）后，用 **Android Chrome** 直接打开：
 
-- **多页面导航入口**：`https://chx818.github.io/ses-gu440-clock/`（本地源文件：[web/index.html](web/index.html)）
-- **GU440 画布版（推荐）**：`https://chx818.github.io/ses-gu440-clock/GU440.html`（本地源文件：[web/GU440.html](web/GU440.html)）
-- **旧版便签入口**：`https://chx818.github.io/ses-gu440-clock/legacy/`（本地源文件：[web/legacy/index.html](web/legacy/index.html)）
+- **多页面导航入口**：`https://chx818.github.io/ses-gu440-clock/web/`（本地源文件：[web/index.html](web/index.html)）
+- **GU440 画布版（推荐）**：`https://chx818.github.io/ses-gu440-clock/web/GU440.html`（本地源文件：[web/GU440.html](web/GU440.html)）
+- **旧版便签入口**：`https://chx818.github.io/ses-gu440-clock/web/legacy/`（本地源文件：[web/legacy/index.html](web/legacy/index.html)）
 
 也可将 [web/GU440.html](web/GU440.html) 部署到任意支持 HTTPS 的静态网页服务。页面完全在本地浏览器运行，不依赖后端服务器，也不上传任何数据。
 

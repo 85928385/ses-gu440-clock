@@ -12,7 +12,7 @@
 > **项目简介（English）**：Open-source NFC clock firmware for SES-imagotag Vusion 2.2 GU440 (`CC2510F32` board `RFRTx023B` / EDG3-0220-A and `EFR32FG22` board `RFRTx023L` / EDG3-0220-B) supporting both `FS` and `JS` 212×104 BWR panels. Licensed under GPL-3.0.
 
 > **快速入口**
-> - **在线网页入口（GitHub Pages，Android Chrome）**：[导航页](https://chx818.github.io/ses-gu440-clock/) · [GU440 画布版](https://chx818.github.io/ses-gu440-clock/GU440.html) · [旧版便签入口](https://chx818.github.io/ses-gu440-clock/legacy/)（需在仓库 Settings → Pages 中将 Source 设为 **GitHub Actions**）
+> - **在线网页入口（GitHub Pages，Android Chrome）**：[导航页](https://chx818.github.io/ses-gu440-clock/web/) · [GU440 画布版](https://chx818.github.io/ses-gu440-clock/web/GU440.html) · [旧版便签入口](https://chx818.github.io/ses-gu440-clock/web/legacy/)
 > - **接线、解锁与刷入教程（双平台完整版）**：[docs/FLASHING.zh-CN.md](docs/FLASHING.zh-CN.md)（含 CC2510 `ESP32-S3 CherryDAP` CC-Debug 接线图，以及 EFR32FG22 免 `nRST` DCI 解锁与 SWD 防偷电指南）
 > - **ESP32-S3 CC-Debug 探针**：[ESP32-S3-CherryDAP-cJTAG-SWire](https://github.com/chx818/ESP32-S3-CherryDAP-cJTAG-SWire)（已同步更新 CC-Debug 支持）
 > - **EFR32FG22 预编译固件与源码说明**：[releases/efr32fg22/](releases/efr32fg22/README.md) · [firmware/efr32fg22/README.md](firmware/efr32fg22/README.md)
