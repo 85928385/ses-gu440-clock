@@ -1,4 +1,4 @@
-# RFRTx023L 五行时钟 · EFR32FG22
+# GU440（RFRTx023L）五行时钟 · EFR32FG22
 
 **选屏提示** 本文的 clock、quick、clean 均用于 JS 屏。FS091 / FS093 请使用实验版 [fs.bin](../../releases/efr32fg22/fs.bin)，在本目录运行 `wsl sh build.sh fs` 和 `python device.py flash --image fs`。该组合仅通过编译，未上板验证。
 

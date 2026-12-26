@@ -1,9 +1,9 @@
 # 接线、解锁与固件刷入指南
 
-本文档覆盖 **SES-imagotag Vusion 2.2** 两套已实测硬件方案的接线、解锁、初始化与烧录步骤：
+本文档覆盖 **SES-imagotag Vusion 2.2（`GU440`）** 两套已实测硬件方案的接线、解锁、初始化与烧录步骤：
 
-- **`CC2510F32`（`GU440` / `EDG3-0220-A`）**：通过 **ESP32-S3 CherryDAP（CC-Debug）** 烧录，正面焊盘。
-- **`EFR32FG22`（`RFRTx023L` / `EDG3-0220-B`）**：通过 **DAPLink（CMSIS-DAP / SWD）** 免 `nRST` 解锁与烧录，背面焊盘。
+- **`CC2510F32`（板号 `023B` / `EDG3-0220-A`）**：通过 **ESP32-S3 CherryDAP（CC-Debug）** 烧录，正面焊盘。
+- **`EFR32FG22`（板号 `RFRTx023L` / `EDG3-0220-B`）**：通过 **DAPLink（CMSIS-DAP / SWD）** 免 `nRST` 解锁与烧录，背面焊盘。
 
 > **通用安全铁律**
 > - **全部信号为 3.3 V 电平**，**禁止接 5 V**；先共地（`GND`）。
@@ -24,7 +24,7 @@
 
 ---
 
-## 1. CC2510F32（`GU440` / `EDG3-0220-A`）
+## 1. CC2510F32（`GU440`，板号 `023B` / `EDG3-0220-A`）
 
 ### 1.1 CC-Debug 接线（ESP32-S3 CherryDAP）
 
@@ -91,11 +91,11 @@ sh firmware/cc2510/build.sh calibration # 三色极性校准图
 
 ---
 
-## 2. EFR32FG22（`RFRTx023L` / `EDG3-0220-B`）
+## 2. EFR32FG22（`GU440`，板号 `RFRTx023L` / `EDG3-0220-B`）
 
 ### 2.1 硬件差异与 SWD 接线
 
-与 `EDG3-0220-A`（CC2510）不同，`EDG3-0220-B` / `RFRTx023L` 主控为 **Silicon Labs EFR32FG22（C121GG，QFN40）**，**正面没有调试焊盘**，SWD 焊盘位于**背面**。实测芯片 `DEVINFO` 为 **256 KiB Flash、32 KiB SRAM**（无须外挂 Flash，画布保存在片内最后两页）。
+与 `023B` / `EDG3-0220-A`（CC2510）不同，`RFRTx023L` / `EDG3-0220-B` 主控为 **Silicon Labs EFR32FG22（C121GG，QFN40）**，**正面没有调试焊盘**，SWD 焊盘位于**背面**。实测芯片 `DEVINFO` 为 **256 KiB Flash、32 KiB SRAM**（无须外挂 Flash，画布保存在片内最后两页）。
 
 #### 芯片关键脚位（QFN40，每边 10 脚，从 1 脚圆点逆时针数）
 
@@ -109,7 +109,7 @@ sh firmware/cc2510/build.sh calibration # 三色极性校准图
 
 #### 板内连接表（实测核对）
 
-![EFR32FG22（RFRTx023L / EDG3-0220-B）背面 SWD 测试点与飞线实拍](images/efr32fg22-wiring.jpg)
+![EFR32FG22（GU440 / RFRTx023L / EDG3-0220-B）背面 SWD 测试点与飞线实拍](images/efr32fg22-wiring.jpg)
 
 > 注：左板（`0124`）为测试点手绘标注，右板（`0177`）为实际飞线实拍；焊线前建议断电用万用表通断档核对 `PA01 / PA02 / 3.3 V / GND`。
 

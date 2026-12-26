@@ -1,6 +1,6 @@
 # EFR32FG22 预编译固件
 
-本目录存放面向已解锁 **SES-imagotag Vusion 2.2（`RFRTx023L` / `EDG3-0220-B`，Silicon Labs EFR32FG22，256 KiB Flash / 32 KiB SRAM）** 的通用预编译画布时钟固件镜像，校验和见 [SHA256SUMS.txt](SHA256SUMS.txt)。
+本目录存放面向已解锁 **SES-imagotag Vusion 2.2（`GU440`，板号 `RFRTx023L` / `EDG3-0220-B`，Silicon Labs EFR32FG22，256 KiB Flash / 32 KiB SRAM）** 的通用预编译画布时钟固件镜像，校验和见 [SHA256SUMS.txt](SHA256SUMS.txt)。
 
 全部镜像均为完整画布版（8 种预设表盘、自由画布、2000～2099 离线农历、片内温度、走时自补偿、片内双槽 `0x3C000 / 0x3E000`），共用 [`../../web/GU440.html`](../../web/GU440.html)。
 

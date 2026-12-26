@@ -1,4 +1,4 @@
-"""Flash Pro SWD utility for RFRTx023L. Status reads do not reset the board."""
+"""DAPLink SWD utility for GU440 (RFRTx023L). Status reads do not reset the board."""
 import argparse
 import datetime
 import struct
