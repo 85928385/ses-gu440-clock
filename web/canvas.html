@@ -12,9 +12,10 @@ fieldset{min-width:0;padding:0;margin:0;border:0}label{display:flex;align-items:
 .row{margin:6px 0}.row input[type=text]{flex:1}.row select{padding:9px 5px}
 section{flex-wrap:wrap;margin:14px 0}section button{flex:1}details{margin:14px 0}summary{cursor:pointer;font-weight:bold}a{color:inherit}
 #layers input[type=range]{width:clamp(76px,26vw,145px)}#layers label{font-size:14px}#layers select{padding:7px 5px}#layers span{min-width:48px}#art{max-width:100%}#progress{font-size:13px}#status{white-space:pre-line}hr{border:0;border-top:1px solid #ced3cc;margin:18px 0}
+figure.vertical{width:min(100%,220px,24vh);margin:auto;padding:0;border-radius:0;outline:1px solid #c8c9bf}
 </style>
 <main>
-<header><strong>纸上时钟</strong><span>GU440　212 × 104</span></header>
+<header><strong>纸上时钟</strong><span id="dimensions">GU440　212 × 104</span></header>
 <h1>我的钟面</h1>
 <figure><canvas id="face" width="212" height="104"></canvas></figure>
 <section><small id="tip">自由画布可拖动时间</small><span id="progress"></span></section>
@@ -290,6 +291,7 @@ function draw(){
  const preset=$('preset').selectedIndex,month=preset>=6&&preset<12,picture=preset===16,free=preset===2;
  $('orientRow').style.display=free||picture?'flex':'none';$('layers').hidden=!free;
  orient((picture||free)&&$('portrait').value==='1');
+ $('dimensions').textContent='GU440　'+face.width+' × '+face.height;
  const layout=free?freeData():null;
  const flags=picture?128:month?[8,16,88,120,72,104][preset-6]:(free?160:preset===4?32:0)|($('weight').selectedIndex*2)|($('half').checked?4:0);
  $('cacheRow').style.display=preset>=8&&preset<=11?'flex':'none';

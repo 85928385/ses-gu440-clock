@@ -91,6 +91,24 @@ const test=`
  const saved=JSON.parse(draft());
  ensure(saved.detail==='78'&&saved.shade==='31','detail saved');
  $('inkDetail').value=65;$('inkShade').value=45;
+ const wide=document.createElement('canvas');wide.width=1600;wide.height=900;
+ const brush2=wide.getContext('2d');brush2.fillStyle='black';brush2.beginPath();brush2.arc(800,450,300,0,2*Math.PI);brush2.fill();
+ art=wide;$('portrait').value=1;$('fit').value='contain';draw();
+ function circleSize(){
+   const pix=c.getImageData(0,0,104,212).data;
+   let width=0,height=0;
+   for(let x=0;x<104;x++)width+=pix[(106*104+x)*4]<100;
+   for(let y=0;y<212;y++)height+=pix[(y*104+52)*4]<100;
+   const box=face.getBoundingClientRect();
+   const frame=face.parentElement.getBoundingClientRect();
+   ensure(frame.width===box.width&&frame.height===box.height,'portrait frame');
+   ensure(Math.abs(box.width*212/104-box.height)<1,'portrait CSS');
+   ensure(Math.abs(width-height)<=2,'circle stretched');
+   return width;
+ }
+ ensure(Math.abs(circleSize()-39)<=2,'portrait fit');
+ $('fit').value='cover';
+ $('portrait').value=0;
  const sample=document.createElement('canvas');sample.width=212;sample.height=104;
  const pen=sample.getContext('2d');pen.fillStyle='#bd201d';pen.fillRect(0,0,212,104);
  pen.fillStyle='black';pen.fillRect(0,0,90,104);pen.fillRect(140,8,64,42);

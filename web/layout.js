@@ -9,7 +9,7 @@ function resetObjects(){
 function orient(vertical){
  const w=vertical?104:212,h=vertical?212:104;
  if(face.width!==w){face.width=w;face.height=h}
- face.style.width=vertical?'min(100%, 220px)':'100%';
+ face.parentElement.classList.toggle('vertical',vertical);
  face.style.margin='auto';
 }
 function physical(x,y){return face.width===104?[y,103-x]:[x,y]}
