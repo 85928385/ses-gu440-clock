@@ -225,6 +225,7 @@ void main(void) {
             uint16_t day;
             EA=0; h=hh; m=mm; day=today; EA=1;
             check_day(day);
+            if(picture_only() && shown!=255 && !dirty){shown=m;shown_hour=h;}
 #else
             EA=0; h=hh; m=mm; EA=1;
 #endif

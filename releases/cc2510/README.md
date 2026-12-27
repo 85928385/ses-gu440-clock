@@ -30,4 +30,4 @@ Get-FileHash .\releases\cc2510\*.bin -Algorithm SHA256
 
 本次画布更新增加四款离线历法和四款海报，月历今天改为红底白字。请配套使用新版 [网页](../../web/GU440.html)。本次通过编译和主机渲染测试，尚未上板复测，表中实测状态指已有驱动。
 
-`refurbish.bin` 仅供 ERASE 脚本临时运行，会清空 W25X10 整个 128 KiB 主存储区并预装历法资源。不要当作时钟固件刷入。重新编译用 `sh firmware/cc2510/build.sh refurbish`。
+`refurbish.bin` 仅供 ERASE 脚本临时运行，会清空 W25X10 整个 128 KiB 主存储区并预装历法资源，同时初始化 NFC 并清除旧 NDEF 和校时记录。不要当作时钟固件刷入。重新编译用 `sh firmware/cc2510/build.sh refurbish`。

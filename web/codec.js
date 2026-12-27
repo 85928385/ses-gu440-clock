@@ -13,10 +13,10 @@ function pack(a){
  }
  return b.length<a.length?b:a
 }
-function parts(black,red,x,y,dateY,hourRed,options=0,preloaded=false){
- if(black.length!==2756||red.length!==2756||![x,y,dateY].every(Number.isInteger)||x<0||x>93||y<0||y>64||y%8||!(dateY===255||dateY>=0&&dateY<=89&&(dateY+15<=y||dateY>=y+40)))throw Error('日期与时间不能重叠或越界');
+function parts(black,red,x,y,dateY,hourRed,options=0,preloaded=false,extra=[]){
+ if(black.length!==2756||red.length!==2756||![x,y,dateY].every(Number.isInteger)||(!(options&128)&&(x<0||x>93||y<0||y>64||y%8||!(dateY===255||dateY>=0&&dateY<=89&&(dateY+15<=y||dateY>=y+40)))))throw Error('日期与时间不能重叠或越界');
  const tag=preloaded && options&64?crc(sky.assets):0;
- const b=options&64?(preloaded?[tag>>8,tag&255]:sky.assets):pack(black),r=options&64?[1]:pack(red),bytes=[...b,...r],meta=[b.length>>8,b.length&255,r.length>>8,r.length&255,x,y,dateY,options|Number(hourRed)];
+ const b=options&64?(preloaded?[tag>>8,tag&255]:sky.assets):pack(black),r=options&64?[1]:[...pack(red),...extra],bytes=[...b,...r],meta=[b.length>>8,b.length&255,r.length>>8,r.length&255,x,y,dateY,options|Number(hourRed)];
  const id=crc([...meta,...bytes]),chunks=[];
  for(let i=0;i<bytes.length;i+=690){
   const a=new Uint8Array(700);a.set([id>>8,id&255,...meta,...bytes.slice(i,i+690)]);chunks.push(a)

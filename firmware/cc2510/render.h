@@ -4,8 +4,27 @@ static const __code uint8_t segments[]={63,6,91,79,102,109,125,7,127,111,64};
 static uint8_t display_hour;
 #ifdef CANVAS
 static uint8_t moving;
+static uint8_t picture_only(void) { return custom && active[13]==128; }
 static uint8_t month_mode(void) { return custom?(active[13]&24):0; }
 static uint8_t glyph_y;
+static void place_dot(uint8_t x,uint8_t y){
+    const __xdata uint8_t *g=moving?active+10:geom;
+    uint8_t s=g[2]&63,r=g[2]>>6;
+    if(s<4||s>14)return;
+    uint16_t a=(uint16_t)x*s,b=(uint16_t)y*s;
+    uint16_t u=a>>3,v=b>>3,i=u;
+    do{
+        uint16_t j=v;
+        do{
+            uint16_t px=g[0],py=g[1];
+            if(r==0){px+=i;py+=j;}
+            if(r==1){px-=j;py+=i;}
+            if(r==2){px-=i;py-=j;}
+            if(r==3){px+=j;py-=i;}
+            if(px<212&&py<104)frame[px*13+12-(py>>3)]|=1u<<(py&7);
+        }while(++j<((b+s)>>3));
+    }while(++i<((a+s)>>3));
+}
 // Keep dynamic ink three pixels inside the original top edge when possible.
 static uint8_t time_y(void) {
     uint8_t y=active[11];
@@ -15,6 +34,7 @@ static uint8_t time_y(void) {
 #endif
 static void dot(uint8_t x,uint8_t y) {
 #ifdef CANVAS
+    if(free_layout()){place_dot(x-(moving?7:6),y-(moving?19:0));return;}
     if(moving) {
         if(month_mode()==16) {
             if(x>=74) { x=x-74+5; y=y-19+59; }
@@ -109,6 +129,13 @@ static void calendar(uint16_t days) {
 static uint8_t canvas_error;
 static void background(uint8_t color) {
     uint8_t x,y;
+    if(picture_only()||free_layout()){
+        if(!canvas_plane(color)) {clear_plane();canvas_error=1;}
+        if(!color && free_layout() && geom[2] && valid && today>=10957u){
+            glyph_y=0;calendar(today);
+        }
+        return;
+    }
     glyph_y=active[12];
     if(month_mode()) {
         clear_plane();
@@ -150,7 +177,7 @@ static void render(uint8_t h,uint8_t m) {
     if(custom && (active[13]&4)) { h=h%12; if(!h) h=12; display_hour=h; }
     if(custom) {
         background(0);
-        if(month_mode()==8) return;
+        if(picture_only() || month_mode()==8) return;
         moving=1;
         if(!(active[13]&1)) { digit(7,h/10); digit(35,h%10); }
         digit(74,m/10); digit(102,m%10);
@@ -178,7 +205,7 @@ static void render_red(void) {
 #ifdef CANVAS
     if(custom) {
         background(1);
-        if(month_mode()==8) return;
+        if(picture_only() || month_mode()==8) return;
         moving=1;
         if(active[13]&1) { digit(7,display_hour/10); digit(35,display_hour%10); }
         moving=0;

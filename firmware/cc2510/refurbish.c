@@ -18,11 +18,13 @@ static void delay(uint16_t ms) {
         while((uint8_t)(T3CNT-a)<204) {}
     }
 }
-static uint8_t flash_spi_byte(uint8_t v) {
-    uint8_t i,r=0;
-    for(i=0;i<8;i++) { P1_6=(v&128)!=0; P1_5=1; r=(r<<1)|P1_7; P1_5=0; v<<=1; }
-    return r;
-}
+#define SDA P0_4
+#define SCL P0_6
+#define NTAG_BUS_ONLY
+#define logbuf result
+static uint8_t address;
+#include "ntag.h"
+#include "refurbish_nfc.h"
 
 #define spi flash_spi_byte
 static void cmd(uint8_t op){P1_4=0;spi(op);}
@@ -76,14 +78,26 @@ void main(void){
     EA=0;
     P0=3;P1=0x10;P2=0;
     P0DIR=0x2b;P1DIR=0x75;P2DIR|=7;
-    if(request[0]=='W' && request[1]=='2' && request[2]=='5' && request[3]=='X'){
+    uint8_t nfc_only=request[0]=='N' && request[1]=='F' && request[2]=='C' && request[3]=='!';
+    if(nfc_only || (request[0]=='W' && request[1]=='2' && request[2]=='5' && request[3]=='X')){
         request[0]=0;
         result[0]=0;
         for(uint8_t i=4;i<8;i++)result[i]=request[i];
         oscillator();P1_0=1;delay(8);
-        result[1]=install();
-        cmd(0xb9);end();P1_0=0;
-        result[0]=0xa7;
+        result[2]=result[3]=0;
+        result[1]=0;
+        if(!nfc_only){
+            result[1]=install();
+            cmd(0xb9);end();
+        }
+        if(!result[1]){
+            DFLOAT();CFLOAT();delay(8);
+            result[2]=format_tag();
+            DLOW();CLOW();
+            if(!result[2])result[3]=0x77;
+        }
+        P1_0=0;
+        result[0]=nfc_only?0xa8:0xa7;
     }
     for(;;){}
 }

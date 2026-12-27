@@ -124,6 +124,7 @@ static void reset(void){
         uint16_t day=today;
         __asm volatile("cpsie i":::"memory");
         check_day(day);
+        if(picture_only() && shown!=255 && !dirty){shown=m;shown_hour=h;}
         if(month_mode()==8 && shown!=255 && shown_hour==h && !dirty)shown=m;
         if(dirty || shown==255 || (valid && (shown!=m || shown_hour!=h))){
             logbuf[1]=3;

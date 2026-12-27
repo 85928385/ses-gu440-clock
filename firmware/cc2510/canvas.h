@@ -92,7 +92,15 @@ static uint8_t mark(uint16_t a) {
 #include "preload.h"
 #define SKY_CACHE 0x8000u
 #endif
+// Free layout: physical anchor and transform in header, date anchor/transform
+// and inclusive minute bounds after the red plane. 5512 + 7 fits 8 packets.
+static __xdata uint8_t geom[7];
+static uint8_t free_layout(void){return custom && (active[13]&0xe0)==0xa0;}
 static uint8_t layout_ok(const __xdata uint8_t *p) {
+    if((p[7]&0xf8)==0xa0)return word(p)>0 && word(p)<=2756 &&
+        word(p+2)>7 && word(p+2)<=2763 && p[4]<212 && p[5]<104 &&
+        (p[6]&63)>=4 && (p[6]&63)<=14;
+    if(p[7]==128) return word(p)>0 && word(p)<=2756 && word(p+2)>0 && word(p+2)<=2756;
     if(p[7]&64) return (p[7]==89 || p[7]==121 || p[7]==73 || p[7]==105) &&
         (word(p)==SKY_BYTES
 #ifndef RFRTX023L
@@ -146,12 +154,18 @@ static uint8_t valid_slot(uint16_t a) {
     nor_begin(a+DATA_START);
     while(n--) c=crc_byte(c,nor_get());
     nor_end();
+    if((work[13]&0xe0)==0xa0)r-=7;
     return c==word(work+4) && ((work[13]&64) || (decode(a+DATA_START,b,0) && decode(a+DATA_START+b,r,0)));
 }
 static void activate(uint16_t a) {
     uint8_t i;
     for(i=0;i<16;i++) active[i]=work[i];
     slot=a; custom=1;
+    if(free_layout()){
+        nor_begin(a+DATA_START+word(active+6)+word(active+8)-7);
+        for(i=0;i<7;i++)geom[i]=nor_get();
+        nor_end();
+    }
 }
 static void mount_canvas(void) {
     uint16_t a;
@@ -198,13 +212,13 @@ static uint8_t canvas_plane(uint8_t color) {
     uint16_t b=word(active+6);
     uint8_t ok;
     TAG=1; delay(4);
-    ok=nor_open() && decode(slot+DATA_START+(color?b:0),color?word(active+8):b,1);
+    ok=nor_open() && decode(slot+DATA_START+(color?b:0),color?word(active+8)-(free_layout()?7:0):b,1);
     nor_sleep(); TAG=0;
     return ok;
 }
 
 #ifndef MOCK_NOR
-#if defined(PANEL_AUTO) && !defined(RFRTX023L)
+#if !defined(RFRTX023L)
 // The five-line ROM renderer already provides the default when no slot exists.
 static void init_canvas(void){
     probe_flash();

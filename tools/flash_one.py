@@ -118,7 +118,7 @@ def main():
         print(tool)
         driver = cc_install.driver(tool)
         _, helper = checked_image(args.board, args.panel, helper=True)
-        print("将清空外置 W25X10 全部 128 KiB 并预装历法，保留独立 NFC EEPROM。")
+        print("将清空 W25X10 全部 128 KiB 并预装历法，初始化 NFC 写权限，清除旧 NDEF 和校时数据。")
     else:
         sys.path.insert(0, str(EFR))
         import device, unlock

@@ -114,7 +114,9 @@ static void web_test(int index, int hour,int minute,int day){
         render(hour,minute);assert(!memcmp(mask,frame,2756));
         render_red();assert(!memcmp(saved,frame,2756));
     }
-    if(month_mode()!=8){
+    if(picture_only()){
+        render(0,0);assert(!memcmp(mask,frame,2756));
+    }else if(month_mode()!=8){
         for(shown=0;shown<59;shown++){
             render(hour,shown);memcpy(mask,frame,sizeof frame);
             fast_refresh(shown+1);
@@ -147,7 +149,7 @@ int main(int argc,char **argv){
     assert(iso_week(20819)==53);
     assert(iso_week(20822)==1);
     if(argc==4){
-        for(int i=0;i<16;i++)web_test(i,atoi(argv[1]),atoi(argv[2]),atoi(argv[3]));
+        for(int i=0;i<27;i++)web_test(i,atoi(argv[1]),atoi(argv[2]),atoi(argv[3]));
         return 0;
     }
     test(0);test(1);test(2);

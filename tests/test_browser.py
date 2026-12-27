@@ -34,14 +34,17 @@ for i, o in enumerate(cases):
     x, y = 28 + i % 2 * 458, 14 + i // 2 * 274
     pen.text((x, y), o["name"], font=font, fill="#173b2e")
     img = Image.open(io.BytesIO(base64.b64decode(o["png"].split(",")[1])))
-    sheet.paste(img.resize((424, 208), Image.Resampling.NEAREST), (x, y + 37))
+    if i < 16:
+        sheet.paste(img.resize((424, 208), Image.Resampling.NEAREST), (x, y + 37))
+    else:
+        img.save(d / f"layout{i}.png")
     if "cache" in o: (d / f"cache{i}").write_bytes(base64.b64decode(o["cache"]))
     (d / f"web{i}").write_bytes(b"".join(base64.b64decode(p) for p in o["packets"]))
 sheet.save(img_dir / "templates.png")
 sheet.crop((0,1096,940,2206)).save(img_dir / "sky.png")
 sheet.crop((28, 873, 452, 1081)).resize((848, 416), Image.Resampling.NEAREST).save(img_dir / "calendar-preview.png")
 
-assert len(cases) == 16
+assert len(cases) == 27
 subprocess.run(
     [
         "wsl", "--", "sh", "-c",
@@ -60,6 +63,14 @@ for i in range(16):
             continue
         assert v == (2 if r_px > g_px + 40 else int(g_px < 128)), (i, x, y)
 print("16 presets match the firmware outside the temperature area")
+for i in range(16,27):
+    data=(d/f"pix{i}").read_bytes()
+    img=Image.open(d/f"layout{i}.png").convert("RGB")
+    if img.width==104:
+        img=img.transpose(Image.Transpose.ROTATE_90)
+    for j,(r,g,b) in enumerate(img.getdata()):
+        assert data[j]==(2 if r>g+40 else int(g<128)),(i,j%212,j//212,data[j],r,g,b)
+print("11 picture, portrait and rotation cases match every firmware pixel")
 
 factory = bytes(map(int, re.findall(r"\d+", (root / "firmware" / "cc2510" / "factory.h").read_text().split("={")[1])))
 assert (d / "web0").read_bytes() == factory

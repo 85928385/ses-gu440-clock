@@ -65,7 +65,14 @@ if [ "${1:-}" = test ]; then
     (cd "$ROOT" && node tests/test.js)
     flags="-DCLOCK_TEST"
 fi
-sdcc $flags -I"$ROOT" -mmcs51 --model-small --stack-auto --opt-code-size --code-size 0x7c00 --xram-loc 0xf004 --xram-size 0xe3c --iram-size 256 -o "$BUILD/$name.ihx" "$src"
+# SDCC clears XSEG before main. Reserve the entire host request including nonce.
+ram=0xf004
+size=0xe3c
+if [ "$src" = refurbish.c ]; then ram=0xf008; size=0xe38; fi
+sdcc $flags -I"$ROOT" -mmcs51 --model-small --stack-auto --opt-code-size --code-size 0x7c00 --xram-loc "$ram" --xram-size "$size" --iram-size 256 -o "$BUILD/$name.ihx" "$src"
+if [ "$src" = refurbish.c ]; then
+    grep -Eq '^[[:space:]]*XSEG[[:space:]]+0000[Ff]008[[:space:]]' "$BUILD/$name.map" || exit 1
+fi
 output="$BUILD/$name.bin"
 makebin -p -s 32768 "$BUILD/$name.ihx" "$output"
 tail -6 "$BUILD/$name.mem"

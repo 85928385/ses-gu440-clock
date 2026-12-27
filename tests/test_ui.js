@@ -39,12 +39,19 @@ const test=`
  const output=[];window.Date=class extends Date{constructor(...args){if(!args.length)super(2026,11,26,15,48,0);else super(...args)}};
  for(let preset=0;preset<16;preset++){
    $('preset').selectedIndex=preset;defaults();draw();
-   ensure(queue.length>0,'empty '+preset);ensure((queue[0][9]&126)===[0,0,0,2,32,6,8,16,88,120,72,104,0,2,0,2][preset],'flags '+preset);
+   if(preset>=6&&preset<=11)ensure(queue.length===1,'default one tap '+preset);
+   if(preset>=8&&preset<=11){
+     ensure($('preloaded').checked,'cache default');
+     writes=0;record=null;await start(false);await tap();
+     ensure(writes===1&&!mode,'one tap complete '+preset);
+     $('preloaded').checked=false;draw();ensure(queue.length===4,'full assets '+preset);
+   }
+   ensure(queue.length>0,'empty '+preset);ensure((queue[0][9]&126)===[0,0,32,2,32,6,8,16,88,120,72,104,0,2,0,2][preset],'flags '+preset);
    output.push({name:$('preset').selectedOptions[0].textContent,png:face.toDataURL(),packets:queue.map(a=>btoa(String.fromCharCode(...a)))});
    if(preset>=8 && preset<=11){
      $('preloaded').checked=true;draw();ensure(queue.length===1,'cached packet');
      output[output.length-1].cache=btoa(String.fromCharCode(...queue[0]));
-     $('preloaded').checked=false;draw();
+     $('preloaded').checked=true;draw();
    }
    const n=queue.length;writes=0;record=null;
    await start(false);
@@ -61,6 +68,57 @@ const test=`
  $('weight').selectedIndex=0;$('half').checked=true;draw();$('save').click();
  defaults();await $('load').onclick();
  ensure((queue[0][9]&6)===4,'style draft');
+ // A quarter-pixel hair on pale skin, a white glint and a red ornament.
+ const fine=document.createElement('canvas');fine.width=848;fine.height=416;
+ const brush=fine.getContext('2d');
+ brush.fillStyle='#ffe6db';brush.fillRect(0,0,848,416);
+ brush.fillStyle='#261828';brush.fillRect(81,0,1,416);brush.fillRect(160,0,160,416);
+ brush.fillStyle='white';brush.fillRect(200,100,4,4);
+ brush.fillStyle='#dd2233';brush.fillRect(400,0,400,416);
+ $('preset').selectedIndex=16;defaults();art=fine;draw();
+ const rgb=(x,y)=>Array.from(c.getImageData(x,y,1,1).data).slice(0,3).join(',');
+ ensure($('dither').value==='ink','default art mode');
+ for(let y=0;y<104;y++){
+   ensure(rgb(20,y)==='20,20,20','fine hair '+y);
+   ensure(rgb(12,y)==='255,255,255','skin '+y);
+ }
+ ensure(rgb(50,25)==='255,255,255'&&rgb(50,28)==='20,20,20','glint');
+ ensure(rgb(125,50)==='189,32,29','red ornament');
+ $('redAmt').value=0;draw();
+ const mono=c.getImageData(0,0,212,104).data;
+ for(let i=0;i<mono.length;i+=4)ensure(mono[i]===mono[i+1],'red disabled');
+ $('redAmt').value=45;$('inkDetail').value=78;$('inkShade').value=31;draw();
+ const saved=JSON.parse(draft());
+ ensure(saved.detail==='78'&&saved.shade==='31','detail saved');
+ $('inkDetail').value=65;$('inkShade').value=45;
+ const sample=document.createElement('canvas');sample.width=212;sample.height=104;
+ const pen=sample.getContext('2d');pen.fillStyle='#bd201d';pen.fillRect(0,0,212,104);
+ pen.fillStyle='black';pen.fillRect(0,0,90,104);pen.fillRect(140,8,64,42);
+ art=sample;
+ for(const vertical of [0,1])for(const turn of [-1,0,1,2,3]){
+   $('preset').selectedIndex=turn<0?16:2;defaults();
+   $('portrait').value=vertical;$('clockTurn').value=$('dateTurn').value=Math.max(0,turn);
+   $('clockScale').value=6;$('dateScale').value=5;
+   $('dock').value=(turn%2?'bottom':'top');draw();
+   if(turn>=0){
+     const t=objects[0],d=objects[1];
+     t.x=turn%2?0:face.width-t.w;t.y=turn%2?0:face.height-t.h;
+     draw();
+     ensure(!freeData().conflict,'overlap '+vertical+' '+turn);
+   }
+   ensure(queue.length>0,'layout '+vertical+' '+turn);
+   output.push({name:'extra',png:face.toDataURL(),packets:queue.map(a=>btoa(String.fromCharCode(...a)))});
+ }
+ $('preset').selectedIndex=2;defaults();$('portrait').value=1;
+ $('clockScale').value=5;$('dateScale').value=4;$('dateTurn').value=1;$('dock').value='free';draw();
+ objects[1].x=0;objects[1].y=12;objects[0].x=22;objects[0].y=65;draw();
+ $('inkDetail').value=78;$('inkShade').value=31;draw();
+ ensure(queue.length>0,'independent rotation');$('save').click();
+ const before=face.toDataURL();defaults();$('inkDetail').value=0;$('inkShade').value=0;await $('load').onclick();ensure($('inkDetail').value==='78'&&$('inkShade').value==='31'&&before===face.toDataURL(),'portrait draft');
+ output.push({name:'extra',png:before,packets:queue.map(a=>btoa(String.fromCharCode(...a)))});
+ objects[1].x=objects[0].x;objects[1].y=objects[0].y;draw();
+ ensure(!queue.length&&$('write').disabled,'overlap check');
+ $('portrait').value=0;art=null;
  document.body.dataset.output=btoa(unescape(encodeURIComponent(JSON.stringify(output))));
  $('preset').selectedIndex=0;defaults();draw();document.body.dataset.result='PASS-'+queue.length
  }catch(e){document.body.dataset.result='FAIL-'+e.message}

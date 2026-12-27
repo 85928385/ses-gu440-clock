@@ -17,6 +17,8 @@ const file = fs.readFileSync(canvasPath, 'utf8')
 fs.writeFileSync(canvasPath, file);
 
 const out = file
+  .replace('<script src="ink.js"></script>', () => '<script>' + fs.readFileSync(path.join(webDir, 'ink.js'), 'utf8') + '</script>')
+  .replace('<script src="layout.js"></script>', () => '<script>' + fs.readFileSync(path.join(webDir, 'layout.js'), 'utf8') + '</script>')
   .replace('<script src="sky.js"></script>', () => '<script>' + fs.readFileSync(path.join(webDir, 'sky.js'), 'utf8') + '</script>')
   .replace('<script src="almanac.js"></script>', () => '<script>' + fs.readFileSync(path.join(webDir, 'almanac.js'), 'utf8') + '</script>')
   .replace('<script src="lunar.js"></script>', () => '<script>' + fs.readFileSync(path.join(webDir, 'lunar.js'), 'utf8') + '</script>')

@@ -68,13 +68,22 @@ def install(cc, locked, helper, image):
             write_image(cc, p, helper, "临时初始化程序", (len(helper)+1023)//1024, start)
             p.command(12, b"\0\0W25X"+nonce)
             p.command(3)
-            print("外置 W25X10 整片擦除、128 KiB 验空、预装历法并核对，等待 12 秒", flush=True)
-            time.sleep(12)
+            print("擦除 W25X10、验空、预装历法，初始化 NFC 并清理旧记录。请移开手机，等待 16 秒", flush=True)
+            time.sleep(16)
             enter(p)
             report = p.command(14, length=32)
-            if report[:2] != b"\xa7\0" or report[4:8] != nonce:
+            if report[4:8] != nonce or report[0] != 0xa7:
+                raise RuntimeError(f"初始化回执与本次请求不匹配，记录 {report[:8].hex()}，未写入正式固件")
+            if report[1]:
                 raise RuntimeError(f"W25X10 初始化未通过，记录 {report[:8].hex()}，未写入正式固件")
             print("外置 Flash 已验空并预装历法资源，回读通过")
+            if report[2:4] != b"\x00\x77":
+                reason = {1:"未读到 NTAG，请移开手机",2:"标签类型、容量或访问配置不匹配",
+                          3:"静态锁位或 CC 异常",4:"动态锁位异常",5:"动态锁位回读失败",
+                          6:"写权限回读失败",7:"空 NDEF 写入失败",8:"用户区清理失败",
+                          9:"末块回读失败",10:"最终 CC 核对失败"}.get(report[2],"初始化程序未确认 NFC")
+                raise RuntimeError(f"NFC 初始化失败（{report[2]}）：{reason}。尚未写入正式固件")
+            print("NFC 可写配置与空 NDEF 回读通过")
             write_image(cc, p, image, "正式固件", 31, start)
             verify(cc, p, 31*PAGE, BLANK)
             now = time.localtime()

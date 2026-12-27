@@ -8,6 +8,7 @@ from types import SimpleNamespace
 root = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(root / "tools"), str(root / "firmware/efr32fg22")]
 import flash_one as app
+import repair_nfc
 import device
 import unlock
 
@@ -94,7 +95,33 @@ class Install(unittest.TestCase):
 
 
 class CherryProduction(unittest.TestCase):
-    def simulate(self, locked, bad_report=False):
+    def test_repair(self):
+        from contextlib import nullcontext
+        helper=app.checked_image("CC2510","AUTO",True)[1]
+        image=app.checked_image("CC2510","AUTO")[1]
+        for error in (0,6):
+            cc,p=Mock(),Mock()
+            cc.connect.return_value=nullcontext(p)
+            mem=bytearray(image)
+            cc.flash_read.side_effect=lambda p,a,n:mem[a:a+n]
+            log=bytearray(32)
+            log[:2]=b'G\x04'
+            log[7]=0x55
+            def command(op,payload=b'',length=0):
+                if op==14:return bytes(log)
+                if op==12 and len(payload)==10:
+                    self.assertEqual(payload[:6],b'\0\0NFC!')
+                    log[:8]=bytes([168,0,error,0 if error else 119])+payload[6:]
+            p.command.side_effect=command
+            def write(cc,p,data,label,count,start):
+                mem[:count*1024]=data.ljust(count*1024,b'\xff')
+            with patch.object(repair_nfc.ci,'enter'),patch.object(repair_nfc.ci,'write_image',side_effect=write),patch.object(app.time,'sleep'):
+                if error:
+                    with self.assertRaisesRegex(RuntimeError,'NFC'):repair_nfc.repair(cc,helper,[image])
+                else:repair_nfc.repair(cc,helper,[image])
+            self.assertEqual(mem,image)
+
+    def simulate(self, locked, bad_report=False, nfc=(0,119), lost_nonce=False):
         from contextlib import nullcontext
         cc = Mock()
         p = Mock()
@@ -124,7 +151,7 @@ class CherryProduction(unittest.TestCase):
                 self.nonce=bytes(stage[4:])
                 stage.clear()
             if op == 14:
-                return bytes([167, int(bad_report), 0, 0])+self.nonce+bytes(24)
+                return bytes([167, int(bad_report), *nfc])+(bytes(4) if lost_nonce else self.nonce)+bytes(24)
             if op == 15:
                 self.assertEqual(stage[:2],b"GD")
         p.command.side_effect=command
@@ -132,14 +159,18 @@ class CherryProduction(unittest.TestCase):
         helper=app.checked_image("CC2510","JS",True)[1]
         data=app.checked_image("CC2510","JS")[1]
         with patch.object(app.time,"sleep"):
-            if bad_report:
-                with self.assertRaisesRegex(RuntimeError,"W25X10"):
+            if lost_nonce or bad_report or nfc!=(0,119):
+                with self.assertRaisesRegex(RuntimeError,"回执" if lost_nonce else "W25X10" if bad_report else "NFC"):
                     app.cc_install.install(cc, locked, helper, data)
                 self.assertEqual(mem[:len(helper)],helper)
             else:
                 app.cc_install.install(cc, locked, helper, data)
                 self.assertEqual(mem,data.ljust(32768,b"\xff"))
                 self.assertEqual(pages[-31:],list(reversed(range(31))))
+
+    def test_success_codes_without_request_id(self):
+        with patch.object(app.cc_install.secrets, "token_bytes", return_value=b"abcd"):
+            self.simulate(False,lost_nonce=True)
 
     def test_js_auto_entry(self):
         for mode in ("JS", "AUTO"):
@@ -151,6 +182,8 @@ class CherryProduction(unittest.TestCase):
         self.simulate(True)
         self.simulate(False)
         self.simulate(False,True)
+        self.simulate(False,nfc=(0,0))
+        self.simulate(False,nfc=(6,0))
 
 
 if __name__ == "__main__":

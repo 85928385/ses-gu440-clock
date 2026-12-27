@@ -76,6 +76,11 @@ static uint8_t fast_refresh(uint8_t m) {
     minute_plane(0x13,m);
     cmd(0x91); cmd(0x90);
 #ifdef CANVAS
+    if(free_layout()){
+        if(geom[3]>geom[4]||geom[4]>=212||geom[5]>geom[6]||geom[6]>=104)goto off;
+        spi(96-(geom[6]&0xf8));spi(103-(geom[5]&0xf8));
+        spi(0);spi(geom[3]);spi(0);spi(geom[4]);spi(0);
+    }else
     {
         uint8_t x=custom?active[10]+67:74,y=custom?active[11]:16;
         // Restore the 48-row scan. Bottom-aligned clocks extend upward.

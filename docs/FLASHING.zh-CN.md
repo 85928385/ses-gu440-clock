@@ -8,6 +8,10 @@
 - 保留画布升级用 `tools/install.ps1 -AutoPanel -Replace`（CC2510）或 `python firmware/efr32fg22/device.py flash --file releases/efr32fg22/auto.bin`。CC2510 空槽直接使用内置五行画面，保留自定义画布双槽；自动版采用 PM0，电池续航待测。
 - 翻新擦写用 `ERASE-CC2510-AUTO.cmd` 或 `ERASE-EFR32FG22-AUTO.cmd`，同样会清空画布。构建命令为 `sh firmware/build.sh cc2510 AUTO` 或 `sh firmware/build.sh efr32fg22 AUTO`。
 
+## 单独修复 CC2510 NFC
+
+已刷本项目发布版且有原厂旧记录或只读问题，可接 CherryDAP 后运行 `REPAIR-CC2510-NFC.cmd`。清空 NFC 用户区（含旧校时记录），写入空 NDEF 并校验，保留 UID、I²C 地址和外置画布。临时替换主控前几页再恢复原页，期间不要断电。运行前等刷新完成并移开手机。使用 `--dry-run` 可以离线检查文件。
+
 ## Windows 一键擦写
 
 **双击立即擦写，无二次确认。只连接目标板，先核对主控与屏幕排线。** 等屏幕停止刷新再操作。脚本放在仓库根目录，依赖同一仓库的工具和发布镜像，不能单独复制。
@@ -22,9 +26,9 @@
 - 先检查 SHA256，随后擦写、回读校验、发送电脑本地时间。命令行追加 `--dry-run` 只检查镜像、路径和依赖，不打开 USB。
 - CC2510 要有 Python、pyusb、libusb-package 和相邻的 CherryDAP 工程。可用环境变量 `CC2510_TOOL` 指向 `cc2510.py`。识别使用 `--drive-reset`，写入调用同一驱动的 `enter(True)`。B6 先整片擦除解锁，B2 直接进入分页擦写。末页必须为空。脚本逐页写入并回读，覆盖 31 页应用区并核对保留页。请等终端显示完成再断电。
 - **CC2510 所有 ERASE 入口会清空 W25X10 的整个 128 KiB 主存储区。** 临时程序只接受 EF 30 11，整片读回验空后将 2260 字节历法字库写入 0x8000 并逐字节校验。失败时停在临时程序，排查后重新执行脚本。自动版空槽使用内置五行画面。普通保留画布升级仍使用 tools/install.ps1。
-- 本流程保留独立 NTAG EEPROM，包括旧 NDEF、校时记录和标签配置。翻新脚本不提供整机隐私清除保证。
+- CC2510 的 ERASE 脚本会初始化匹配的 NTAG 写权限，清除旧 NDEF 和校时数据，回读核对空记录与配置。未知配置或校验失败会停在临时程序。请移开手机。已刷好的 JS 自动版如只需初始化权限，请使用 `tools/install.ps1 -AutoPanel -PrepareNfc -Replace`，保留画布和原 NDEF。
 - EFR32 需要 Python 和 pyOCD。原厂锁定时通过 DCI 执行设备擦除，锁定时无法先读取具体型号，请确认接的是 RFRTx023L。需要冷启动时按提示拔插同一探针 USB，不换板。已解锁时校验 DEVINFO 后清空 256 KiB 主 Flash。两种情况都会清除片内画布。需要保留画布的升级请走下文普通烧录流程。
-- 不单独写入 NTAG 配置，首次使用若手机提示只读，参照下文 NFC 初始化步骤。
+- EFR32FG22 的 ERASE 脚本不单独写入 NTAG 配置。
 
 
 本文档覆盖 **SES-imagotag Vusion 2.2（`GU440`）** 两套已实测硬件方案的接线、解锁、初始化与烧录步骤：
