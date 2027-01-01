@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    runs-on: windows-latest  # 使用预装了 Android SDK 和 JDK 的 Windows 环境
+    runs-on: windows-latest
 
     steps:
       - name: 1. 拉取代码
@@ -19,15 +19,19 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: 3. 运行 build.ps1 编译脚本
+      - name: 3. 安装脚本所需的 Android SDK 版本
+        shell: pwsh
+        run: |
+          $sdkmanager = "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat"
+          ("y`n" * 10) | & $sdkmanager "build-tools;33.0.2" "platforms;android-32"
+
+      - name: 4. 运行 build.ps1 编译 APK
         working-directory: ./android
         shell: pwsh
         run: .\build.ps1
 
-      - name: 4. 上传生成的 APK 文件
+      - name: 5. 上传生成的 APK 文件
         uses: actions/upload-artifact@v4
         with:
-          name: ses-gu440-clock-apk
-          path: |
-            android/**/*.apk
-            *.apk
+          name: GU440-apk
+          path: build/apk/GU440.apk
